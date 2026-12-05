@@ -1,6 +1,6 @@
 # homelab-harden
 
-[![CI](https://github.com/LeelaKrishna-R/homelab-harden/actions/workflows/ci.yml/badge.svg)](https://github.com/LeelaKrishna-R/homelab-harden/actions/workflows/ci.yml)
+[![CI](https://github.com/omnifern/homelab-harden/actions/workflows/ci.yml/badge.svg)](https://github.com/omnifern/homelab-harden/actions/workflows/ci.yml)
 
 A read-only security auditor for a Linux homelab server. Run it on the box and it
 checks the handful of things a fresh server usually gets wrong: SSH left open to
@@ -83,7 +83,7 @@ scp dist/homelab-harden.pyz server: && ssh server 'sudo python3 homelab-harden.p
 
 pipx install homelab-harden      # once it's on PyPI
 # or, from source:
-git clone https://github.com/LeelaKrishna-R/homelab-harden && cd homelab-harden
+git clone https://github.com/omnifern/homelab-harden && cd homelab-harden
 python3 -m homelab_harden
 ```
 
@@ -120,7 +120,7 @@ unset, or a check it couldn't run, becomes a `note`, not a false alarm.
 
 Firewall detection is best-effort across ufw, firewalld, nftables, and raw iptables; an
 unusual setup may need a second look. Pairs well with
-[homelab-audit](https://github.com/LeelaKrishna-R/homelab-audit), which does the same job
+[homelab-audit](https://github.com/omnifern/homelab-audit), which does the same job
 for your `docker-compose.yml`.
 
 ## Roadmap
