@@ -54,4 +54,5 @@ class Facts:
     listeners: list[Listener] = field(default_factory=list)
     aslr: int | None = None
     dmesg_restrict: int | None = None
+    kptr_restrict: int | None = None
     notes: list[str] = field(default_factory=list)

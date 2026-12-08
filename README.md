@@ -116,6 +116,7 @@ python3 -m homelab_harden
 | HH015 | medium | SSH offers weak ciphers, MACs, key exchange or SHA-1 signatures (CBC, arcfour, MD5, SHA-1 groups, `ssh-rsa`, `ssh-dss`) |
 | HH016 | medium / low | Address space randomization turned off (`kernel.randomize_va_space = 0`, medium) or partial (`1`, low) |
 | HH017 | low | Any local user can read the kernel log (`kernel.dmesg_restrict = 0`) |
+| HH018 | low | Kernel addresses are shown to every local user (`kernel.kptr_restrict = 0`) |
 
 It only reports things that are actually misconfigured. An SSH directive that is simply
 unset, or a check it couldn't run, becomes a `note`, not a false alarm.

@@ -44,6 +44,7 @@ def collect() -> Facts:
     _collect_listeners(facts)
     _collect_aslr(facts)
     _collect_dmesg_restrict(facts)
+    _collect_kptr_restrict(facts)
     return facts
 
 
@@ -156,6 +157,14 @@ def _collect_dmesg_restrict(facts: Facts) -> None:
         facts.notes.append("could not read kernel.dmesg_restrict")
         return
     facts.dmesg_restrict = parsers.parse_sysctl_int(text)
+
+
+def _collect_kptr_restrict(facts: Facts) -> None:
+    text = _read("/proc/sys/kernel/kptr_restrict")
+    if text is None:
+        facts.notes.append("could not read kernel.kptr_restrict")
+        return
+    facts.kptr_restrict = parsers.parse_sysctl_int(text)
 
 
 def _collect_sudoers(facts: Facts) -> None:
