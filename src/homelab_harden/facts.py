@@ -55,4 +55,5 @@ class Facts:
     aslr: int | None = None
     dmesg_restrict: int | None = None
     kptr_restrict: int | None = None
+    unprivileged_bpf_disabled: int | None = None
     notes: list[str] = field(default_factory=list)

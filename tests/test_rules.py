@@ -162,3 +162,14 @@ def test_kernel_addresses_shown_to_everyone_are_flagged_but_hidden_or_unknown_ar
     assert audit(1) == []
     assert audit(2) == []
     assert audit(None) == []
+
+
+def test_ebpf_open_to_every_user_is_flagged_but_restricted_or_unknown_is_not():
+    def audit(value):
+        facts = Facts(platform="linux", unprivileged_bpf_disabled=value)
+        return [(f.rule, f.severity) for f in evaluate(facts)]
+
+    assert audit(0) == [("HH019", "medium")]
+    assert audit(1) == []
+    assert audit(2) == []
+    assert audit(None) == []

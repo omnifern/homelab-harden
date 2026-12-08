@@ -45,6 +45,7 @@ RULES: dict[str, tuple[str, str]] = {
     "HH016": ("medium", "Kernel address space randomization (ASLR) turned off or partial"),
     "HH017": ("low", "Any local user can read the kernel log (dmesg)"),
     "HH018": ("low", "Kernel addresses are shown to every local user (kptr_restrict)"),
+    "HH019": ("medium", "Any local user can load eBPF programs (unprivileged_bpf_disabled)"),
 }
 RULE_IDS = tuple(RULES)
 
@@ -62,6 +63,7 @@ def evaluate(facts: Facts) -> list[Finding]:
     out += _aslr_rules(facts)
     out += _dmesg_rules(facts)
     out += _kptr_rules(facts)
+    out += _bpf_rules(facts)
     return sorted(out, key=lambda f: (-SEVERITY_RANK[f.severity], f.rule))
 
 
@@ -360,5 +362,22 @@ def _kptr_rules(facts: Facts) -> list[Finding]:
             "low",
             "Kernel addresses are shown to every local user (kernel.kptr_restrict = 0)",
             "Set `kernel.kptr_restrict = 1` in /etc/sysctl.d/99-kptr.conf, then `sysctl --system`",
+        )
+    ]
+
+
+def _bpf_rules(facts: Facts) -> list[Finding]:
+    # With 0, any local user can load eBPF programs into the kernel: the verifier is a large
+    # attack surface, and several local privilege escalations went through it. 1 or 2 limit
+    # loading to CAP_BPF / CAP_SYS_ADMIN (1 can't be undone without a reboot).
+    if facts.unprivileged_bpf_disabled != 0:
+        return []
+    return [
+        Finding(
+            "HH019",
+            "medium",
+            "Any local user can load eBPF programs (kernel.unprivileged_bpf_disabled = 0)",
+            "Set `kernel.unprivileged_bpf_disabled = 2` in /etc/sysctl.d/99-bpf.conf, "
+            "then `sysctl --system`",
         )
     ]

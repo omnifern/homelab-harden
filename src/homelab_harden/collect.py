@@ -45,6 +45,7 @@ def collect() -> Facts:
     _collect_aslr(facts)
     _collect_dmesg_restrict(facts)
     _collect_kptr_restrict(facts)
+    _collect_unprivileged_bpf(facts)
     return facts
 
 
@@ -165,6 +166,14 @@ def _collect_kptr_restrict(facts: Facts) -> None:
         facts.notes.append("could not read kernel.kptr_restrict")
         return
     facts.kptr_restrict = parsers.parse_sysctl_int(text)
+
+
+def _collect_unprivileged_bpf(facts: Facts) -> None:
+    text = _read("/proc/sys/kernel/unprivileged_bpf_disabled")
+    if text is None:
+        facts.notes.append("could not read kernel.unprivileged_bpf_disabled")
+        return
+    facts.unprivileged_bpf_disabled = parsers.parse_sysctl_int(text)
 
 
 def _collect_sudoers(facts: Facts) -> None:
