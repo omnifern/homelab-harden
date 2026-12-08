@@ -43,6 +43,7 @@ RULES: dict[str, tuple[str, str]] = {
     "HH014": ("medium", "SSH lets clients open tun/tap tunnels into the network (PermitTunnel)"),
     "HH015": ("medium", "SSH offers weak ciphers, MACs or key exchange (CBC, arcfour, MD5, SHA-1)"),
     "HH016": ("medium", "Kernel address space randomization (ASLR) turned off or partial"),
+    "HH017": ("low", "Any local user can read the kernel log (dmesg)"),
 }
 RULE_IDS = tuple(RULES)
 
@@ -58,6 +59,7 @@ def evaluate(facts: Facts) -> list[Finding]:
     out += _shadow_rules(facts)
     out += _listener_rules(facts)
     out += _aslr_rules(facts)
+    out += _dmesg_rules(facts)
     return sorted(out, key=lambda f: (-SEVERITY_RANK[f.severity], f.rule))
 
 
@@ -327,3 +329,19 @@ def _aslr_rules(facts: Facts) -> list[Finding]:
             )
         ]
     return []
+
+
+def _dmesg_rules(facts: Facts) -> list[Finding]:
+    # The kernel log carries kernel addresses and driver details that help an attacker who
+    # already has a shell; only 0 means "anyone may read it".
+    if facts.dmesg_restrict != 0:
+        return []
+    return [
+        Finding(
+            "HH017",
+            "low",
+            "Any local user can read the kernel log (kernel.dmesg_restrict = 0)",
+            "Set `kernel.dmesg_restrict = 1` in /etc/sysctl.d/99-dmesg.conf, "
+            "then `sysctl --system`",
+        )
+    ]

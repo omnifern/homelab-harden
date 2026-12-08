@@ -43,6 +43,7 @@ def collect() -> Facts:
     _collect_shadow(facts)
     _collect_listeners(facts)
     _collect_aslr(facts)
+    _collect_dmesg_restrict(facts)
     return facts
 
 
@@ -147,6 +148,14 @@ def _collect_aslr(facts: Facts) -> None:
         facts.notes.append("could not read kernel.randomize_va_space")
         return
     facts.aslr = parsers.parse_sysctl_int(text)
+
+
+def _collect_dmesg_restrict(facts: Facts) -> None:
+    text = _read("/proc/sys/kernel/dmesg_restrict")
+    if text is None:
+        facts.notes.append("could not read kernel.dmesg_restrict")
+        return
+    facts.dmesg_restrict = parsers.parse_sysctl_int(text)
 
 
 def _collect_sudoers(facts: Facts) -> None:

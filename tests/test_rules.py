@@ -141,3 +141,13 @@ def test_aslr_off_or_partial_is_flagged_but_full_or_unknown_is_not():
     assert audit(1) == [("HH016", "low")]
     assert audit(2) == []
     assert audit(None) == []
+
+
+def test_a_kernel_log_anyone_can_read_is_flagged_but_restricted_or_unknown_is_not():
+    def audit(value):
+        facts = Facts(platform="linux", dmesg_restrict=value)
+        return [(f.rule, f.severity) for f in evaluate(facts)]
+
+    assert audit(0) == [("HH017", "low")]
+    assert audit(1) == []
+    assert audit(None) == []
