@@ -42,6 +42,7 @@ def collect() -> Facts:
     _collect_sudoers(facts)
     _collect_shadow(facts)
     _collect_listeners(facts)
+    _collect_aslr(facts)
     return facts
 
 
@@ -138,6 +139,14 @@ def _collect_fail2ban(facts: Facts) -> None:
     out = _run(["systemctl", "is-active", "fail2ban"])
     if out is not None and out.strip():
         facts.fail2ban_active = out.strip() == "active"
+
+
+def _collect_aslr(facts: Facts) -> None:
+    text = _read("/proc/sys/kernel/randomize_va_space")
+    if text is None:
+        facts.notes.append("could not read kernel.randomize_va_space")
+        return
+    facts.aslr = parsers.parse_sysctl_int(text)
 
 
 def _collect_sudoers(facts: Facts) -> None:

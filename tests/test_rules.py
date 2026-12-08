@@ -131,3 +131,13 @@ def test_listener_rule_names_the_device_and_skips_loopback():
     findings = evaluate(facts)
     assert [f.rule for f in findings] == ["HH009"]
     assert "Redis is listening on interface eth0" in findings[0].message
+
+
+def test_aslr_off_or_partial_is_flagged_but_full_or_unknown_is_not():
+    def audit(aslr):
+        return [(f.rule, f.severity) for f in evaluate(Facts(platform="linux", aslr=aslr))]
+
+    assert audit(0) == [("HH016", "medium")]
+    assert audit(1) == [("HH016", "low")]
+    assert audit(2) == []
+    assert audit(None) == []

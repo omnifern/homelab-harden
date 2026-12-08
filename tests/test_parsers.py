@@ -122,3 +122,9 @@ def test_parse_ss_listeners_reads_a_device_bound_socket():
     first, second = parsers.parse_ss_listeners(text)
     assert (first.address, first.port, first.interface) == ("0.0.0.0", 6379, "eth0")
     assert (second.address, second.port, second.interface) == ("::", 5432, "lo")
+
+
+def test_parse_sysctl_int():
+    assert parsers.parse_sysctl_int("2\n") == 2
+    assert parsers.parse_sysctl_int("") is None
+    assert parsers.parse_sysctl_int("garbage") is None

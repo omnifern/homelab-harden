@@ -58,6 +58,13 @@ def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
     )
 
 
+def parse_sysctl_int(text: str) -> int | None:
+    try:
+        return int(text.strip())
+    except ValueError:
+        return None
+
+
 def parse_ufw_status(text: str) -> bool | None:
     for line in text.splitlines():
         s = line.strip().lower()

@@ -42,6 +42,7 @@ RULES: dict[str, tuple[str, str]] = {
     "HH013": ("medium", "SSH remote forwards can listen on every interface (GatewayPorts)"),
     "HH014": ("medium", "SSH lets clients open tun/tap tunnels into the network (PermitTunnel)"),
     "HH015": ("medium", "SSH offers weak ciphers, MACs or key exchange (CBC, arcfour, MD5, SHA-1)"),
+    "HH016": ("medium", "Kernel address space randomization (ASLR) turned off or partial"),
 }
 RULE_IDS = tuple(RULES)
 
@@ -56,6 +57,7 @@ def evaluate(facts: Facts) -> list[Finding]:
     out += _sudo_rules(facts)
     out += _shadow_rules(facts)
     out += _listener_rules(facts)
+    out += _aslr_rules(facts)
     return sorted(out, key=lambda f: (-SEVERITY_RANK[f.severity], f.rule))
 
 
@@ -305,3 +307,23 @@ def _listener_rules(facts: Facts) -> list[Finding]:
             )
         )
     return out
+
+
+def _aslr_rules(facts: Facts) -> list[Finding]:
+    fix = (
+        "Set `kernel.randomize_va_space = 2` in /etc/sysctl.d/99-aslr.conf, then `sysctl --system`"
+    )
+    if facts.aslr == 0:
+        return [
+            Finding("HH016", "medium", "ASLR is turned off (kernel.randomize_va_space = 0)", fix)
+        ]
+    if facts.aslr == 1:
+        return [
+            Finding(
+                "HH016",
+                "low",
+                "ASLR is partial: the heap is not randomized (kernel.randomize_va_space = 1)",
+                fix,
+            )
+        ]
+    return []

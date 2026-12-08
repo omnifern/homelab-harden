@@ -52,4 +52,5 @@ class Facts:
     nopasswd_sudo: list[str] = field(default_factory=list)
     empty_password_users: list[str] = field(default_factory=list)
     listeners: list[Listener] = field(default_factory=list)
+    aslr: int | None = None
     notes: list[str] = field(default_factory=list)
