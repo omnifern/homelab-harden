@@ -21,6 +21,7 @@ _SSH_KEYS = {
     "pubkeyacceptedkeytypes",
 }
 _PROC_NAME = re.compile(r'\("([^"]+)"')
+_SUDO_DEFAULTS = re.compile(r"Defaults(?:[:@!>]\S*)?\s+(.*)")
 
 
 def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
@@ -91,9 +92,18 @@ def parse_sudoers(text: str) -> list[str]:
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        if "NOPASSWD" in line:
+        if "NOPASSWD" in line or _turns_off_authenticate(line):
             out.append(line)
     return out
+
+
+def _turns_off_authenticate(line: str) -> bool:
+    # `Defaults !authenticate` (or `Defaults:user`, `Defaults!cmd`, ...) drops the password
+    # prompt for everyone it covers, the same as NOPASSWD on every rule
+    match = _SUDO_DEFAULTS.match(line)
+    if not match:
+        return False
+    return any(p.replace(" ", "") == "!authenticate" for p in match.group(1).split(","))
 
 
 def parse_shadow_empty(text: str) -> list[str]:

@@ -30,7 +30,7 @@ RULES: dict[str, tuple[str, str]] = {
     "HH004": ("high", "No active host firewall (ufw / firewalld / nftables / iptables)"),
     "HH005": ("medium", "Automatic security updates not enabled"),
     "HH006": ("medium", "fail2ban not running"),
-    "HH007": ("medium", "Passwordless sudo (NOPASSWD) configured"),
+    "HH007": ("medium", "Passwordless sudo (NOPASSWD or Defaults !authenticate) configured"),
     "HH008": ("high", "Accounts with empty passwords"),
     "HH009": (
         "high",
@@ -269,17 +269,22 @@ def _fail2ban_rules(facts: Facts) -> list[Finding]:
 
 
 def _sudo_rules(facts: Facts) -> list[Finding]:
-    if facts.nopasswd_sudo:
-        count = len(facts.nopasswd_sudo)
-        return [
-            Finding(
-                "HH007",
-                "medium",
-                f"Passwordless sudo is configured ({count} NOPASSWD rule(s))",
-                "Remove NOPASSWD from sudoers entries unless a specific automation needs it",
-            )
-        ]
-    return []
+    if not facts.nopasswd_sudo:
+        return []
+    count = sum("NOPASSWD" in line for line in facts.nopasswd_sudo)
+    what = [f"{count} NOPASSWD rule(s)"] if count else []
+    fix = "Remove NOPASSWD from sudoers entries"
+    if count < len(facts.nopasswd_sudo):
+        what.append("`Defaults !authenticate`")
+        fix += " and `!authenticate` from Defaults lines"
+    return [
+        Finding(
+            "HH007",
+            "medium",
+            f"Passwordless sudo is configured ({', '.join(what)})",
+            f"{fix} unless a specific automation needs it",
+        )
+    ]
 
 
 def _shadow_rules(facts: Facts) -> list[Finding]:

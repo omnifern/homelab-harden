@@ -188,3 +188,20 @@ def test_symlink_or_hardlink_protection_off_is_flagged_but_on_or_unknown_is_not(
     assert [r for r, _, _ in audit(None, 0)] == ["HH020"]
     assert audit(1, 1) == []
     assert audit(None, None) == []
+
+
+def test_passwordless_sudo_names_nopasswd_rules_and_defaults_not_authenticate():
+    def audit(lines):
+        facts = Facts(platform="linux", nopasswd_sudo=lines)
+        return [(f.rule, f.severity, f.message, f.fix) for f in evaluate(facts)]
+
+    [(rule, severity, title, fix)] = audit(["deploy ALL=(ALL) NOPASSWD: ALL"])
+    assert (rule, severity) == ("HH007", "medium")
+    assert title == "Passwordless sudo is configured (1 NOPASSWD rule(s))"
+    assert "!authenticate" not in fix
+    [(_, _, title, fix)] = audit(["Defaults:%sudo !authenticate"])
+    assert title == "Passwordless sudo is configured (`Defaults !authenticate`)"
+    assert "`!authenticate` from Defaults lines" in fix
+    [(_, _, title, _)] = audit(["Defaults !authenticate", "ci ALL=(ALL) NOPASSWD: ALL"])
+    assert title == "Passwordless sudo is configured (1 NOPASSWD rule(s), `Defaults !authenticate`)"
+    assert audit([]) == []

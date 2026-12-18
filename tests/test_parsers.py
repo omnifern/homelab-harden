@@ -34,6 +34,22 @@ def test_parse_sudoers_finds_nopasswd_only():
     assert rules == ["deploy ALL=(ALL) NOPASSWD: ALL"]
 
 
+def test_parse_sudoers_finds_defaults_that_turn_off_authentication():
+    text = (
+        "Defaults env_reset, !authenticate\n"
+        "Defaults:%sudo !authenticate\n"
+        "Defaults!/usr/bin/apt ! authenticate\n"
+        "Defaults authenticate\n"
+        "Defaults !authenticate_once\n"
+        "# Defaults !authenticate\n"
+    )
+    assert parsers.parse_sudoers(text) == [
+        "Defaults env_reset, !authenticate",
+        "Defaults:%sudo !authenticate",
+        "Defaults!/usr/bin/apt ! authenticate",
+    ]
+
+
 def test_parse_shadow_empty_flags_only_empty_field():
     text = "root:x:...\nbob::...\nalice:!:...\ncarol:*:...\n"
     assert parsers.parse_shadow_empty(text) == ["bob"]

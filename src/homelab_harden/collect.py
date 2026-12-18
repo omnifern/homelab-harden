@@ -200,7 +200,7 @@ def _collect_sudoers(facts: Facts) -> None:
         pass
     if not texts:
         if not facts.is_root:
-            facts.notes.append("sudoers not readable (run as root to check NOPASSWD rules)")
+            facts.notes.append("sudoers not readable (run as root to check for passwordless sudo)")
         return
     for text in texts:
         facts.nopasswd_sudo.extend(parsers.parse_sudoers(text))

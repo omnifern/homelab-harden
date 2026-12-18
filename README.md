@@ -105,7 +105,7 @@ python3 -m homelab_harden
 | HH004 | high | No active host firewall (ufw / firewalld / nftables / iptables) |
 | HH005 | medium | Automatic security updates not enabled |
 | HH006 | medium | fail2ban not running |
-| HH007 | medium | Passwordless sudo (`NOPASSWD`) configured |
+| HH007 | medium | Passwordless sudo (`NOPASSWD`, or `Defaults !authenticate`) configured |
 | HH008 | high | Accounts with empty passwords |
 | HH009 | high | A datastore (Postgres, MySQL, Redis, Mongo, …) listening on all interfaces |
 | HH010 | low | SSH `MaxAuthTries` raised above OpenSSH's default of 6 |
