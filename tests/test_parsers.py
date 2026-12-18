@@ -28,6 +28,21 @@ def test_parse_apt_periodic():
     assert parsers.parse_apt_periodic('// APT::Periodic::Unattended-Upgrade "1";') is False
 
 
+def test_parse_apt_periodic_reads_the_interval_not_just_daily():
+    assert parsers.parse_apt_periodic('APT::Periodic::Unattended-Upgrade "7";') is True
+    assert parsers.parse_apt_periodic('APT::Periodic::Unattended-Upgrade "always";') is True
+    assert parsers.parse_apt_periodic('APT::Periodic::Unattended-Upgrade "10";') is True
+    nested = 'APT {\n  Periodic {\n    Unattended-Upgrade "1";\n  };\n};'
+    assert parsers.parse_apt_periodic(nested) is True
+
+
+def test_parse_apt_periodic_last_value_wins_and_ignores_other_keys():
+    off_later = 'APT::Periodic::Unattended-Upgrade "1";\nAPT::Periodic::Unattended-Upgrade "0";\n'
+    assert parsers.parse_apt_periodic(off_later) is False
+    other_key = 'Unattended-Upgrade::Remove-Unused-Dependencies "1";\n'
+    assert parsers.parse_apt_periodic(other_key) is False
+
+
 def test_parse_sudoers_finds_nopasswd_only():
     text = "# header\nroot ALL=(ALL:ALL) ALL\ndeploy ALL=(ALL) NOPASSWD: ALL\n"
     rules = parsers.parse_sudoers(text)

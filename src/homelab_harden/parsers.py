@@ -22,6 +22,7 @@ _SSH_KEYS = {
 }
 _PROC_NAME = re.compile(r'\("([^"]+)"')
 _SUDO_DEFAULTS = re.compile(r"Defaults(?:[:@!>]\S*)?\s+(.*)")
+_APT_UNATTENDED = re.compile(r'(?<![\w-])Unattended-Upgrade\s+"([^"]*)"')
 
 
 def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
@@ -77,13 +78,15 @@ def parse_ufw_status(text: str) -> bool | None:
 
 
 def parse_apt_periodic(text: str) -> bool:
+    interval = "0"
     for raw in text.splitlines():
         line = raw.strip()
-        if not line or line.startswith("//"):
+        if line.startswith("//"):
             continue
-        if "Unattended-Upgrade" in line and '"1"' in line:
-            return True
-    return False
+        if match := _APT_UNATTENDED.search(line):
+            interval = match.group(1)
+    # The value is an interval ("1" daily, "7" weekly, "always"); only zero turns it off
+    return not re.fullmatch(r"0*[smhd]?", interval)
 
 
 def parse_sudoers(text: str) -> list[str]:
