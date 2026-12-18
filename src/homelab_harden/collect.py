@@ -46,6 +46,7 @@ def collect() -> Facts:
     _collect_dmesg_restrict(facts)
     _collect_kptr_restrict(facts)
     _collect_unprivileged_bpf(facts)
+    _collect_protected_links(facts)
     return facts
 
 
@@ -174,6 +175,15 @@ def _collect_unprivileged_bpf(facts: Facts) -> None:
         facts.notes.append("could not read kernel.unprivileged_bpf_disabled")
         return
     facts.unprivileged_bpf_disabled = parsers.parse_sysctl_int(text)
+
+
+def _collect_protected_links(facts: Facts) -> None:
+    for kind in ("symlinks", "hardlinks"):
+        text = _read(f"/proc/sys/fs/protected_{kind}")
+        if text is None:
+            facts.notes.append(f"could not read fs.protected_{kind}")
+            continue
+        setattr(facts, f"protected_{kind}", parsers.parse_sysctl_int(text))
 
 
 def _collect_sudoers(facts: Facts) -> None:

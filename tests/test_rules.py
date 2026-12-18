@@ -173,3 +173,18 @@ def test_ebpf_open_to_every_user_is_flagged_but_restricted_or_unknown_is_not():
     assert audit(1) == []
     assert audit(2) == []
     assert audit(None) == []
+
+
+def test_symlink_or_hardlink_protection_off_is_flagged_but_on_or_unknown_is_not():
+    def audit(symlinks, hardlinks):
+        facts = Facts(platform="linux", protected_symlinks=symlinks, protected_hardlinks=hardlinks)
+        return [(f.rule, f.severity, f.message) for f in evaluate(facts)]
+
+    [(rule, severity, title)] = audit(0, 1)
+    assert (rule, severity) == ("HH020", "medium")
+    assert "fs.protected_symlinks" in title and "hardlinks" not in title
+    [(_, _, title)] = audit(0, 0)
+    assert "fs.protected_symlinks, fs.protected_hardlinks = 0" in title
+    assert [r for r, _, _ in audit(None, 0)] == ["HH020"]
+    assert audit(1, 1) == []
+    assert audit(None, None) == []

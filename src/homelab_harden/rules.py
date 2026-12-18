@@ -46,6 +46,7 @@ RULES: dict[str, tuple[str, str]] = {
     "HH017": ("low", "Any local user can read the kernel log (dmesg)"),
     "HH018": ("low", "Kernel addresses are shown to every local user (kptr_restrict)"),
     "HH019": ("medium", "Any local user can load eBPF programs (unprivileged_bpf_disabled)"),
+    "HH020": ("medium", "Symlink or hardlink protection turned off (fs.protected_*)"),
 }
 RULE_IDS = tuple(RULES)
 
@@ -64,6 +65,7 @@ def evaluate(facts: Facts) -> list[Finding]:
     out += _dmesg_rules(facts)
     out += _kptr_rules(facts)
     out += _bpf_rules(facts)
+    out += _protected_links_rules(facts)
     return sorted(out, key=lambda f: (-SEVERITY_RANK[f.severity], f.rule))
 
 
@@ -379,5 +381,30 @@ def _bpf_rules(facts: Facts) -> list[Finding]:
             "Any local user can load eBPF programs (kernel.unprivileged_bpf_disabled = 0)",
             "Set `kernel.unprivileged_bpf_disabled = 2` in /etc/sysctl.d/99-bpf.conf, "
             "then `sysctl --system`",
+        )
+    ]
+
+
+def _protected_links_rules(facts: Facts) -> list[Finding]:
+    # With these off, a local user can plant a symlink or hardlink in /tmp (or any
+    # world-writable sticky dir) and have a root process follow it and overwrite a file of
+    # their choosing: the classic /tmp race. Every mainstream distro ships both at 1.
+    off = [
+        f"fs.protected_{kind}"
+        for kind, value in (
+            ("symlinks", facts.protected_symlinks),
+            ("hardlinks", facts.protected_hardlinks),
+        )
+        if value == 0
+    ]
+    if not off:
+        return []
+    return [
+        Finding(
+            "HH020",
+            "medium",
+            f"Link protection in world-writable directories is off ({', '.join(off)} = 0)",
+            "Set `fs.protected_symlinks = 1` and `fs.protected_hardlinks = 1` in "
+            "/etc/sysctl.d/99-protected-links.conf, then `sysctl --system`",
         )
     ]

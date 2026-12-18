@@ -56,4 +56,6 @@ class Facts:
     dmesg_restrict: int | None = None
     kptr_restrict: int | None = None
     unprivileged_bpf_disabled: int | None = None
+    protected_symlinks: int | None = None
+    protected_hardlinks: int | None = None
     notes: list[str] = field(default_factory=list)
