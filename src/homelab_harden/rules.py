@@ -47,6 +47,7 @@ RULES: dict[str, tuple[str, str]] = {
     "HH018": ("low", "Kernel addresses are shown to every local user (kptr_restrict)"),
     "HH019": ("medium", "Any local user can load eBPF programs (unprivileged_bpf_disabled)"),
     "HH020": ("medium", "Symlink or hardlink protection turned off (fs.protected_*)"),
+    "HH021": ("low", "Any process can attach to another of the same user (yama.ptrace_scope)"),
 }
 RULE_IDS = tuple(RULES)
 
@@ -66,6 +67,7 @@ def evaluate(facts: Facts) -> list[Finding]:
     out += _kptr_rules(facts)
     out += _bpf_rules(facts)
     out += _protected_links_rules(facts)
+    out += _ptrace_rules(facts)
     return sorted(out, key=lambda f: (-SEVERITY_RANK[f.severity], f.rule))
 
 
@@ -411,5 +413,23 @@ def _protected_links_rules(facts: Facts) -> list[Finding]:
             f"Link protection in world-writable directories is off ({', '.join(off)} = 0)",
             "Set `fs.protected_symlinks = 1` and `fs.protected_hardlinks = 1` in "
             "/etc/sysctl.d/99-protected-links.conf, then `sysctl --system`",
+        )
+    ]
+
+
+def _ptrace_rules(facts: Facts) -> list[Finding]:
+    # With 0, any process can ptrace any other process running as the same user: one
+    # compromised service account or browser tab can read the memory (keys, tokens) of every
+    # other program that user runs. 1 limits it to a process's own descendants, which is what
+    # debuggers launched from a shell need.
+    if facts.ptrace_scope != 0:
+        return []
+    return [
+        Finding(
+            "HH021",
+            "low",
+            "Any process can attach to another of the same user (kernel.yama.ptrace_scope = 0)",
+            "Set `kernel.yama.ptrace_scope = 1` in /etc/sysctl.d/10-ptrace.conf, "
+            "then `sysctl --system`",
         )
     ]

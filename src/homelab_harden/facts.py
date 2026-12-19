@@ -58,4 +58,5 @@ class Facts:
     unprivileged_bpf_disabled: int | None = None
     protected_symlinks: int | None = None
     protected_hardlinks: int | None = None
+    ptrace_scope: int | None = None
     notes: list[str] = field(default_factory=list)

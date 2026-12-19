@@ -205,3 +205,17 @@ def test_passwordless_sudo_names_nopasswd_rules_and_defaults_not_authenticate():
     [(_, _, title, _)] = audit(["Defaults !authenticate", "ci ALL=(ALL) NOPASSWD: ALL"])
     assert title == "Passwordless sudo is configured (1 NOPASSWD rule(s), `Defaults !authenticate`)"
     assert audit([]) == []
+
+
+def test_ptrace_open_to_every_process_is_flagged_but_restricted_or_unknown_is_not():
+    def audit(value):
+        facts = Facts(platform="linux", ptrace_scope=value)
+        return [(f.rule, f.severity, f.message) for f in evaluate(facts)]
+
+    [(rule, severity, title)] = audit(0)
+    assert (rule, severity) == ("HH021", "low")
+    assert "kernel.yama.ptrace_scope = 0" in title
+    assert audit(1) == []
+    assert audit(2) == []
+    assert audit(3) == []
+    assert audit(None) == []  # Yama not built in, or unreadable: no guess
