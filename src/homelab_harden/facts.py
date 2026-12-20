@@ -59,4 +59,5 @@ class Facts:
     protected_symlinks: int | None = None
     protected_hardlinks: int | None = None
     ptrace_scope: int | None = None
+    suid_dumpable: int | None = None
     notes: list[str] = field(default_factory=list)

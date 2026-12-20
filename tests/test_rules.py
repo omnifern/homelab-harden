@@ -219,3 +219,16 @@ def test_ptrace_open_to_every_process_is_flagged_but_restricted_or_unknown_is_no
     assert audit(2) == []
     assert audit(3) == []
     assert audit(None) == []  # Yama not built in, or unreadable: no guess
+
+
+def test_suid_core_dumps_readable_by_the_user_are_flagged_but_off_or_root_only_is_not():
+    def audit(value):
+        facts = Facts(platform="linux", suid_dumpable=value)
+        return [(f.rule, f.severity, f.message) for f in evaluate(facts)]
+
+    [(rule, severity, title)] = audit(1)
+    assert (rule, severity) == ("HH022", "medium")
+    assert "fs.suid_dumpable = 1" in title
+    assert audit(0) == []
+    assert audit(2) == []  # root-only dumps, systemd-coredump's default
+    assert audit(None) == []

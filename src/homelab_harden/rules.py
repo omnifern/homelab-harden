@@ -48,6 +48,7 @@ RULES: dict[str, tuple[str, str]] = {
     "HH019": ("medium", "Any local user can load eBPF programs (unprivileged_bpf_disabled)"),
     "HH020": ("medium", "Symlink or hardlink protection turned off (fs.protected_*)"),
     "HH021": ("low", "Any process can attach to another of the same user (yama.ptrace_scope)"),
+    "HH022": ("medium", "Setuid programs dump core readable by the user (fs.suid_dumpable = 1)"),
 }
 RULE_IDS = tuple(RULES)
 
@@ -68,6 +69,7 @@ def evaluate(facts: Facts) -> list[Finding]:
     out += _bpf_rules(facts)
     out += _protected_links_rules(facts)
     out += _ptrace_rules(facts)
+    out += _suid_dumpable_rules(facts)
     return sorted(out, key=lambda f: (-SEVERITY_RANK[f.severity], f.rule))
 
 
@@ -431,5 +433,22 @@ def _ptrace_rules(facts: Facts) -> list[Finding]:
             "Any process can attach to another of the same user (kernel.yama.ptrace_scope = 0)",
             "Set `kernel.yama.ptrace_scope = 1` in /etc/sysctl.d/10-ptrace.conf, "
             "then `sysctl --system`",
+        )
+    ]
+
+
+def _suid_dumpable_rules(facts: Facts) -> list[Finding]:
+    # 1 is the kernel's "debug" mode: a crashing setuid program dumps core owned by the user who
+    # ran it, so what it held in memory (a password hash it read, a key) lands in a file that
+    # user can open. 2 keeps those dumps root-only, and is what systemd-coredump sets.
+    if facts.suid_dumpable != 1:
+        return []
+    return [
+        Finding(
+            "HH022",
+            "medium",
+            "Setuid programs dump core files the user who ran them can read (fs.suid_dumpable = 1)",
+            "Set `fs.suid_dumpable = 0` (or 2 with a root-only core_pattern) in "
+            "/etc/sysctl.d/10-coredump.conf, then `sysctl --system`",
         )
     ]

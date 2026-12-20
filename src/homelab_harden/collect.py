@@ -48,6 +48,7 @@ def collect() -> Facts:
     _collect_unprivileged_bpf(facts)
     _collect_protected_links(facts)
     _collect_ptrace_scope(facts)
+    _collect_suid_dumpable(facts)
     return facts
 
 
@@ -195,6 +196,14 @@ def _collect_ptrace_scope(facts: Facts) -> None:
         facts.notes.append("could not read kernel.yama.ptrace_scope (Yama not enabled?)")
         return
     facts.ptrace_scope = parsers.parse_sysctl_int(text)
+
+
+def _collect_suid_dumpable(facts: Facts) -> None:
+    text = _read("/proc/sys/fs/suid_dumpable")
+    if text is None:
+        facts.notes.append("could not read fs.suid_dumpable")
+        return
+    facts.suid_dumpable = parsers.parse_sysctl_int(text)
 
 
 def _collect_sudoers(facts: Facts) -> None:
