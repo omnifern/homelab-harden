@@ -17,6 +17,9 @@ class Finding:
 class SshConfig:
     permit_root_login: str | None = None
     password_authentication: str | None = None
+    kbd_interactive_authentication: str | None = None
+    use_pam: str | None = None
+    authentication_methods: str | None = None
     permit_empty_passwords: str | None = None
     max_auth_tries: str | None = None
     x11_forwarding: str | None = None

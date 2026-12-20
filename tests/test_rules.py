@@ -232,3 +232,23 @@ def test_suid_core_dumps_readable_by_the_user_are_flagged_but_off_or_root_only_i
     assert audit(0) == []
     assert audit(2) == []  # root-only dumps, systemd-coredump's default
     assert audit(None) == []
+
+
+def test_password_logins_through_keyboard_interactive_pam_are_flagged():
+    def audit(**kw):
+        return [(f.rule, f.message) for f in evaluate(Facts(platform="linux", ssh=SshConfig(**kw)))]
+
+    def pam(methods=None):
+        return audit(
+            kbd_interactive_authentication="yes", use_pam="yes", authentication_methods=methods
+        )
+
+    [(rule, message)] = pam()
+    assert rule == "HH002" and "KbdInteractiveAuthentication yes" in message
+    both = audit(password_authentication="yes", kbd_interactive_authentication="yes", use_pam="yes")
+    assert [r for r, _ in both] == ["HH002"]
+    assert audit(kbd_interactive_authentication="yes", use_pam="no") == []
+    assert audit(kbd_interactive_authentication="no", use_pam="yes") == []
+    assert audit(kbd_interactive_authentication="yes") == []  # UsePAM unknown: no guess
+    assert pam("publickey,keyboard-interactive") == []  # a key first, then the PAM prompt (2FA)
+    assert [r for r, _ in pam("publickey,keyboard-interactive keyboard-interactive")] == ["HH002"]

@@ -7,6 +7,10 @@ from homelab_harden.facts import Listener, SshConfig
 _SSH_KEYS = {
     "permitrootlogin",
     "passwordauthentication",
+    "kbdinteractiveauthentication",
+    "challengeresponseauthentication",
+    "usepam",
+    "authenticationmethods",
     "permitemptypasswords",
     "maxauthtries",
     "x11forwarding",
@@ -43,6 +47,11 @@ def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
     return SshConfig(
         permit_root_login=found.get("permitrootlogin"),
         password_authentication=found.get("passwordauthentication"),
+        # ChallengeResponseAuthentication is the pre-8.7 name of the same setting
+        kbd_interactive_authentication=found.get("kbdinteractiveauthentication")
+        or found.get("challengeresponseauthentication"),
+        use_pam=found.get("usepam"),
+        authentication_methods=found.get("authenticationmethods"),
         permit_empty_passwords=found.get("permitemptypasswords"),
         max_auth_tries=found.get("maxauthtries"),
         x11_forwarding=found.get("x11forwarding"),

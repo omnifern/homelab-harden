@@ -25,7 +25,10 @@ _SSH_DEFAULT_MAX_AUTH_TRIES = 6
 # Every rule: id -> (severity, what it checks). The README's table says the same.
 RULES: dict[str, tuple[str, str]] = {
     "HH001": ("high", "SSH permits direct root login (PermitRootLogin yes)"),
-    "HH002": ("high", "SSH allows password authentication"),
+    "HH002": (
+        "high",
+        "SSH allows password logins (PasswordAuthentication, or keyboard-interactive via PAM)",
+    ),
     "HH003": ("high", "SSH permits empty passwords"),
     "HH004": ("high", "No active host firewall (ufw / firewalld / nftables / iptables)"),
     "HH005": ("medium", "Automatic security updates not enabled"),
@@ -134,6 +137,17 @@ def weak_ssh_algorithms(ssh: SshConfig) -> list[str]:
     return out
 
 
+def _pam_password_prompt(ssh: SshConfig) -> bool:
+    # With PAM, keyboard-interactive asks for the account password, so `PasswordAuthentication
+    # no` alone does not stop password guessing. A method list that needs a key first does.
+    if (ssh.kbd_interactive_authentication or "").lower() != "yes":
+        return False
+    if (ssh.use_pam or "").lower() != "yes":
+        return False
+    methods = (ssh.authentication_methods or "any").split()
+    return not all("publickey" in m.split(",") for m in methods)
+
+
 def _ssh_rules(ssh: SshConfig) -> list[Finding]:
     out = []
     if (ssh.permit_root_login or "").lower() == "yes":
@@ -152,6 +166,17 @@ def _ssh_rules(ssh: SshConfig) -> list[Finding]:
                 "high",
                 "SSH allows password authentication",
                 "Set up key-based login, then set `PasswordAuthentication no` and reload sshd",
+            )
+        )
+    elif _pam_password_prompt(ssh):
+        out.append(
+            Finding(
+                "HH002",
+                "high",
+                "SSH allows password logins through PAM "
+                "(KbdInteractiveAuthentication yes with UsePAM yes)",
+                "Set `KbdInteractiveAuthentication no` in /etc/ssh/sshd_config (or ask for a key "
+                "first: `AuthenticationMethods publickey,keyboard-interactive`) and reload sshd",
             )
         )
     if (ssh.permit_empty_passwords or "").lower() == "yes":

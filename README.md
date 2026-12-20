@@ -100,7 +100,7 @@ python3 -m homelab_harden
 | ID | Severity | Check |
 |----|----------|-------|
 | HH001 | high | SSH permits direct root login (`PermitRootLogin yes`) |
-| HH002 | high | SSH allows password authentication |
+| HH002 | high | SSH allows password logins (`PasswordAuthentication yes`, or keyboard-interactive through PAM) |
 | HH003 | high | SSH permits empty passwords |
 | HH004 | high | No active host firewall (ufw / firewalld / nftables / iptables) |
 | HH005 | medium | Automatic security updates not enabled |

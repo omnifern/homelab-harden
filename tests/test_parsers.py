@@ -159,3 +159,16 @@ def test_parse_sysctl_int():
     assert parsers.parse_sysctl_int("2\n") == 2
     assert parsers.parse_sysctl_int("") is None
     assert parsers.parse_sysctl_int("garbage") is None
+
+
+def test_parse_sshd_config_reads_keyboard_interactive_pam_and_methods():
+    cfg = parsers.parse_sshd_config(
+        "kbdinteractiveauthentication yes\nusepam yes\nauthenticationmethods any\n", "sshd -T"
+    )
+    assert (cfg.kbd_interactive_authentication, cfg.use_pam, cfg.authentication_methods) == (
+        "yes",
+        "yes",
+        "any",
+    )
+    old = parsers.parse_sshd_config("ChallengeResponseAuthentication yes\n")
+    assert old.kbd_interactive_authentication == "yes"
