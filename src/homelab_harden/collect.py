@@ -49,6 +49,7 @@ def collect() -> Facts:
     _collect_protected_links(facts)
     _collect_ptrace_scope(facts)
     _collect_suid_dumpable(facts)
+    _collect_perf_event_paranoid(facts)
     return facts
 
 
@@ -204,6 +205,14 @@ def _collect_suid_dumpable(facts: Facts) -> None:
         facts.notes.append("could not read fs.suid_dumpable")
         return
     facts.suid_dumpable = parsers.parse_sysctl_int(text)
+
+
+def _collect_perf_event_paranoid(facts: Facts) -> None:
+    text = _read("/proc/sys/kernel/perf_event_paranoid")
+    if text is None:
+        facts.notes.append("could not read kernel.perf_event_paranoid")
+        return
+    facts.perf_event_paranoid = parsers.parse_sysctl_int(text)
 
 
 def _collect_sudoers(facts: Facts) -> None:

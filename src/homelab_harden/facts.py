@@ -63,4 +63,5 @@ class Facts:
     protected_hardlinks: int | None = None
     ptrace_scope: int | None = None
     suid_dumpable: int | None = None
+    perf_event_paranoid: int | None = None
     notes: list[str] = field(default_factory=list)

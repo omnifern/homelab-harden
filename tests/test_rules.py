@@ -252,3 +252,18 @@ def test_password_logins_through_keyboard_interactive_pam_are_flagged():
     assert audit(kbd_interactive_authentication="yes") == []  # UsePAM unknown: no guess
     assert pam("publickey,keyboard-interactive") == []  # a key first, then the PAM prompt (2FA)
     assert [r for r, _ in pam("publickey,keyboard-interactive keyboard-interactive")] == ["HH002"]
+
+
+def test_kernel_profiling_open_to_every_user_is_flagged_but_the_default_or_stricter_is_not():
+    def audit(value):
+        facts = Facts(platform="linux", perf_event_paranoid=value)
+        return [(f.rule, f.severity, f.message) for f in evaluate(facts)]
+
+    for value in (1, 0, -1):
+        [(rule, severity, title)] = audit(value)
+        assert (rule, severity) == ("HH023", "low")
+        assert f"kernel.perf_event_paranoid = {value}" in title
+    assert audit(2) == []  # the kernel's default
+    assert audit(3) == []  # Debian's
+    assert audit(4) == []  # Ubuntu's
+    assert audit(None) == []

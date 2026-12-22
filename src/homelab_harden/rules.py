@@ -52,6 +52,7 @@ RULES: dict[str, tuple[str, str]] = {
     "HH020": ("medium", "Symlink or hardlink protection turned off (fs.protected_*)"),
     "HH021": ("low", "Any process can attach to another of the same user (yama.ptrace_scope)"),
     "HH022": ("medium", "Setuid programs dump core readable by the user (fs.suid_dumpable = 1)"),
+    "HH023": ("low", "Any local user can profile the kernel (kernel.perf_event_paranoid below 2)"),
 }
 RULE_IDS = tuple(RULES)
 
@@ -73,6 +74,7 @@ def evaluate(facts: Facts) -> list[Finding]:
     out += _protected_links_rules(facts)
     out += _ptrace_rules(facts)
     out += _suid_dumpable_rules(facts)
+    out += _perf_event_rules(facts)
     return sorted(out, key=lambda f: (-SEVERITY_RANK[f.severity], f.rule))
 
 
@@ -475,5 +477,25 @@ def _suid_dumpable_rules(facts: Facts) -> list[Finding]:
             "Setuid programs dump core files the user who ran them can read (fs.suid_dumpable = 1)",
             "Set `fs.suid_dumpable = 0` (or 2 with a root-only core_pattern) in "
             "/etc/sysctl.d/10-coredump.conf, then `sysctl --system`",
+        )
+    ]
+
+
+def _perf_event_rules(facts: Facts) -> list[Finding]:
+    # The kernel's default is 2: unprivileged users may measure only their own user-space code.
+    # Below that they can sample kernel code and CPU-wide events, which leaks kernel addresses
+    # and timing, and perf_event_open has been the way in for local privilege escalations.
+    # Debian and Ubuntu ship 3 or 4, which forbid it outright; only a value lowered below 2 is
+    # flagged.
+    value = facts.perf_event_paranoid
+    if value is None or value >= 2:
+        return []
+    return [
+        Finding(
+            "HH023",
+            "low",
+            f"Any local user can profile the kernel (kernel.perf_event_paranoid = {value})",
+            "Set `kernel.perf_event_paranoid = 2` (or higher) in /etc/sysctl.d/10-perf.conf, "
+            "then `sysctl --system`; grant CAP_PERFMON to the users who profile",
         )
     ]

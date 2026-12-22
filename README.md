@@ -121,6 +121,7 @@ python3 -m homelab_harden
 | HH020 | medium | Symlink or hardlink protection in `/tmp` and other world-writable directories turned off (`fs.protected_symlinks` or `fs.protected_hardlinks = 0`) |
 | HH021 | low | Any process can attach to (ptrace) another running as the same user and read its memory (`kernel.yama.ptrace_scope = 0`) |
 | HH022 | medium | Setuid programs dump core files the user who ran them can read (`fs.suid_dumpable = 1`) |
+| HH023 | low | Any local user can profile the kernel and CPU-wide events (`kernel.perf_event_paranoid` below the kernel's default of 2) |
 
 It only reports things that are actually misconfigured. An SSH directive that is simply
 unset, or a check it couldn't run, becomes a `note`, not a false alarm.
