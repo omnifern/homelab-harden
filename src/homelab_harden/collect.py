@@ -105,26 +105,15 @@ def _collect_firewall(facts: Facts) -> None:
         out = _run(["nft", "list", "ruleset"])
         if out is not None:
             facts.firewall_tool = "nftables"
-            facts.firewall_active = _nft_has_rules(out)
+            facts.firewall_active = parsers.parse_nft_filters_input(out)
             return
     if shutil.which("iptables"):
         out = _run(["iptables", "-S"])
         if out is not None:
             facts.firewall_tool = "iptables"
-            facts.firewall_active = _iptables_has_rules(out)
+            facts.firewall_active = parsers.parse_iptables_filters_input(out)
             return
     facts.notes.append("no firewall tool detected (ufw/firewalld/nftables/iptables)")
-
-
-def _nft_has_rules(out: str) -> bool:
-    lowered = out.lower()
-    return "chain" in lowered and ("drop" in lowered or "reject" in lowered)
-
-
-def _iptables_has_rules(out: str) -> bool:
-    if "-P INPUT DROP" in out or "-P INPUT REJECT" in out:
-        return True
-    return "-A INPUT" in out and ("DROP" in out or "REJECT" in out)
 
 
 def _collect_auto_updates(facts: Facts) -> None:

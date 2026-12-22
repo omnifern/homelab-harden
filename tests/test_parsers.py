@@ -172,3 +172,88 @@ def test_parse_sshd_config_reads_keyboard_interactive_pam_and_methods():
     )
     old = parsers.parse_sshd_config("ChallengeResponseAuthentication yes\n")
     assert old.kbd_interactive_authentication == "yes"
+
+
+# What `nft list ruleset` shows on a Docker host with no firewall of its own (iptables-nft):
+# a drop policy on forward, drops for the bridge, a raw-table drop, and an input chain that accepts.
+NFT_DOCKER_ONLY = """\
+table ip filter {
+	chain DOCKER {
+		iifname != "docker0" oifname "docker0" counter packets 0 bytes 0 drop
+	}
+	chain FORWARD {
+		type filter hook forward priority filter; policy drop;
+		counter packets 0 bytes 0 jump DOCKER-USER
+		counter packets 0 bytes 0 jump DOCKER-FORWARD
+	}
+	chain INPUT {
+		type filter hook input priority filter; policy accept;
+	}
+	chain DOCKER-USER {
+	}
+	chain DOCKER-FORWARD {
+		counter packets 0 bytes 0 jump DOCKER
+	}
+}
+table ip raw {
+	chain PREROUTING {
+		type filter hook prerouting priority raw; policy accept;
+		ip daddr 172.17.0.2 iifname != "docker0" counter packets 0 bytes 0 drop
+	}
+}
+"""
+
+
+def test_parse_nft_filters_input_ignores_dockers_forward_drops():
+    assert parsers.parse_nft_filters_input(NFT_DOCKER_ONLY) is False
+    assert parsers.parse_nft_filters_input("") is False
+
+
+def test_parse_nft_filters_input_reads_the_input_hook_and_what_it_jumps_to():
+    policy_drop = """\
+table inet filter {
+	set blocked {
+		type ipv4_addr
+		elements = { 10.0.0.9 }
+	}
+	chain input {
+		type filter hook input priority filter; policy drop;
+		ct state established,related accept
+		tcp dport 22 accept
+	}
+}
+"""
+    via_jump = """\
+table inet filter {
+	chain input {
+		type filter hook input priority filter; policy accept;
+		iifname vmap { "lo" : accept, "eth0" : jump wan }
+	}
+	chain wan {
+		tcp dport 22 accept
+		reject with icmpx type port-unreachable
+	}
+}
+"""
+    assert parsers.parse_nft_filters_input(policy_drop) is True
+    assert parsers.parse_nft_filters_input(via_jump) is True
+    assert parsers.parse_nft_filters_input(NFT_DOCKER_ONLY + policy_drop) is True
+
+
+def test_parse_iptables_filters_input_follows_input_not_forward():
+    docker_only = """\
+-P INPUT ACCEPT
+-P FORWARD DROP
+-P OUTPUT ACCEPT
+-N DOCKER
+-N DOCKER-USER
+-A INPUT -i lo -j ACCEPT
+-A FORWARD -j DOCKER-USER
+-A DOCKER ! -i docker0 -o docker0 -j DROP
+"""
+    assert parsers.parse_iptables_filters_input(docker_only) is False
+    assert parsers.parse_iptables_filters_input("-P INPUT DROP\n") is True
+    via_chain = (
+        docker_only + "-N wan\n-A INPUT -i eth0 -j wan\n-A wan -p tcp --dport 23 -j REJECT\n"
+    )
+    assert parsers.parse_iptables_filters_input(via_chain) is True

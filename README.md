@@ -127,7 +127,9 @@ It only reports things that are actually misconfigured. An SSH directive that is
 unset, or a check it couldn't run, becomes a `note`, not a false alarm.
 
 Firewall detection is best-effort across ufw, firewalld, nftables, and raw iptables; an
-unusual setup may need a second look. Pairs well with
+unusual setup may need a second look. For nftables and iptables only rules on the way in
+count (the input hook or `INPUT` chain, and the chains it jumps to), so the forward-chain
+drops Docker adds for its bridges don't pass for a host firewall. Pairs well with
 [homelab-audit](https://github.com/omnifern/homelab-audit), which does the same job
 for your `docker-compose.yml`.
 
