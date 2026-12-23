@@ -204,13 +204,18 @@ def _collect_perf_event_paranoid(facts: Facts) -> None:
     facts.perf_event_paranoid = parsers.parse_sysctl_int(text)
 
 
-def _collect_sudoers(facts: Facts) -> None:
+def _collect_sudoers(
+    facts: Facts, main_path: str = "/etc/sudoers", include_dir: str = "/etc/sudoers.d"
+) -> None:
     texts = []
-    main = _read("/etc/sudoers")
+    main = _read(main_path)
     if main:
         texts.append(main)
     try:
-        for entry in Path("/etc/sudoers.d").iterdir():
+        for entry in sorted(Path(include_dir).iterdir()):
+            # sudo skips these, so a rule renamed to `.disabled` or left as `.dpkg-old` is off
+            if "." in entry.name or entry.name.endswith("~"):
+                continue
             text = _read(str(entry))
             if text:
                 texts.append(text)
