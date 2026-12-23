@@ -16,6 +16,19 @@ def test_parse_sshd_config_first_occurrence_wins_and_ignores_comments():
     assert ssh.permit_root_login == "no"
 
 
+def test_parse_sshd_config_reads_keyword_equals_value():
+    # sshd takes "Keyword=value" and "Keyword = value" too (sshd -T on OpenSSH 9.9 reads both)
+    text = (
+        "PermitRootLogin=yes\nPasswordAuthentication = no\nMaxAuthTries =10\n"
+        "Match User=backup\nX11Forwarding yes\n"
+    )
+    ssh = parsers.parse_sshd_config(text)
+    assert ssh.permit_root_login == "yes"
+    assert ssh.password_authentication == "no"
+    assert ssh.max_auth_tries == "10"
+    assert ssh.x11_forwarding is None
+
+
 def test_parse_ufw_status():
     assert parsers.parse_ufw_status("Status: active\n") is True
     assert parsers.parse_ufw_status("Status: inactive\n") is False

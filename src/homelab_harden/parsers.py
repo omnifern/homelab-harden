@@ -38,8 +38,9 @@ def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        parts = line.split(None, 1)
-        if len(parts) != 2:
+        # A keyword is followed by whitespace or one "=" ("PermitRootLogin=yes", "MaxAuthTries = 3")
+        parts = re.split(r"\s*=\s*|\s+", line, maxsplit=1)
+        if len(parts) != 2 or not parts[1]:
             continue
         key = parts[0].lower()
         # Everything after the first Match applies only to the connections it matches
