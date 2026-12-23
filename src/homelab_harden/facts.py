@@ -20,6 +20,8 @@ class SshConfig:
     kbd_interactive_authentication: str | None = None
     use_pam: str | None = None
     authentication_methods: str | None = None
+    # A Match block sets its own authentication options, so the global ones don't cover every login
+    match_sets_auth: bool = False
     permit_empty_passwords: str | None = None
     max_auth_tries: str | None = None
     x11_forwarding: str | None = None

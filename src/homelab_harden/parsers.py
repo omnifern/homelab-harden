@@ -24,6 +24,13 @@ _SSH_KEYS = {
     "pubkeyacceptedalgorithms",
     "pubkeyacceptedkeytypes",
 }
+_MATCH_AUTH_KEYS = {
+    "authenticationmethods",
+    "passwordauthentication",
+    "kbdinteractiveauthentication",
+    "challengeresponseauthentication",
+    "usepam",
+}
 _PROC_NAME = re.compile(r'\("([^"]+)"')
 _SUDO_DEFAULTS = re.compile(r"Defaults(?:[:@!>]\S*)?\s+(.*)")
 _APT_UNATTENDED = re.compile(r'(?<![\w-])Unattended-Upgrade\s+"([^"]*)"')
@@ -34,6 +41,7 @@ _NFT_DROP = re.compile(r"\b(?:drop|reject)\b")
 
 def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
     found: dict[str, str] = {}
+    in_match = match_sets_auth = False
     for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -45,8 +53,10 @@ def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
         key = parts[0].lower()
         # Everything after the first Match applies only to the connections it matches
         if key == "match":
-            break
-        if key in _SSH_KEYS and key not in found:
+            in_match = True
+        elif in_match:
+            match_sets_auth |= key in _MATCH_AUTH_KEYS
+        elif key in _SSH_KEYS and key not in found:
             found[key] = parts[1].strip().strip('"')
     return SshConfig(
         permit_root_login=found.get("permitrootlogin"),
@@ -56,6 +66,7 @@ def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
         or found.get("challengeresponseauthentication"),
         use_pam=found.get("usepam"),
         authentication_methods=found.get("authenticationmethods"),
+        match_sets_auth=match_sets_auth,
         permit_empty_passwords=found.get("permitemptypasswords"),
         max_auth_tries=found.get("maxauthtries"),
         x11_forwarding=found.get("x11forwarding"),

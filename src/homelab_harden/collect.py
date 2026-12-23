@@ -53,16 +53,18 @@ def collect() -> Facts:
     return facts
 
 
-def _collect_ssh(facts: Facts) -> None:
-    text = _run(["sshd", "-T"]) if shutil.which("sshd") else None
-    source = "sshd -T"
-    if not text:
-        text = read_sshd_config("/etc/ssh/sshd_config")
-        source = "config file"
-    if not text:
+def _collect_ssh(facts: Facts, path: str = "/etc/ssh/sshd_config") -> None:
+    effective = _run(["sshd", "-T"]) if shutil.which("sshd") else None
+    config = read_sshd_config(path)
+    from_file = parsers.parse_sshd_config(config) if config else None
+    if effective:
+        facts.ssh = parsers.parse_sshd_config(effective, "sshd -T")
+        # sshd -T prints only the global settings, so the Match blocks come from the file
+        facts.ssh.match_sets_auth = from_file is None or from_file.match_sets_auth
+    elif from_file:
+        facts.ssh = from_file
+    else:
         facts.notes.append("could not read SSH configuration")
-        return
-    facts.ssh = parsers.parse_sshd_config(text, source)
 
 
 def read_sshd_config(path: str, depth: int = 0) -> str | None:

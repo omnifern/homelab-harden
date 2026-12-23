@@ -1,3 +1,4 @@
+from homelab_harden import parsers
 from homelab_harden.facts import Facts, Listener, SshConfig
 from homelab_harden.rules import evaluate
 from homelab_harden.sample import sample_clean_facts, sample_insecure_facts
@@ -252,6 +253,44 @@ def test_password_logins_through_keyboard_interactive_pam_are_flagged():
     assert audit(kbd_interactive_authentication="yes") == []  # UsePAM unknown: no guess
     assert pam("publickey,keyboard-interactive") == []  # a key first, then the PAM prompt (2FA)
     assert [r for r, _ in pam("publickey,keyboard-interactive keyboard-interactive")] == ["HH002"]
+    assert [r for r, _ in pam("keyboard-interactive,publickey")] == ["HH002"]
+
+
+def test_password_authentication_is_not_flagged_when_every_login_needs_a_key():
+    def audit(methods=None):
+        ssh = SshConfig(password_authentication="yes", authentication_methods=methods)
+        return [f.rule for f in evaluate(Facts(platform="linux", ssh=ssh))]
+
+    assert audit() == ["HH002"]
+    assert audit("any") == ["HH002"]
+    assert audit("publickey") == []  # sshd never asks for the password
+    assert audit("publickey,password") == []  # a key first, then the password (2FA)
+    assert audit("publickey password") == ["HH002"]  # the password alone is one way in
+    assert audit("password,publickey") == ["HH002"]  # the password is checked before the key
+
+
+def test_a_match_block_with_its_own_login_options_keeps_password_logins_flagged():
+    def audit(match):
+        text = f"PasswordAuthentication yes\nAuthenticationMethods publickey\n{match}"
+        ssh = parsers.parse_sshd_config(text)
+        return [(f.rule, f.message) for f in evaluate(Facts(platform="linux", ssh=ssh))]
+
+    [(rule, message)] = audit("Match Group sftp\n  AuthenticationMethods password\n")
+    assert rule == "HH002" and "Match block" in message
+    assert [r for r, _ in audit("Match Address 10.0.0.0/8\n  AuthenticationMethods any\n")] == [
+        "HH002"
+    ]
+    assert audit("Match User backup\n  X11Forwarding no\n") == []
+
+
+def test_a_match_block_with_its_own_login_options_keeps_pam_logins_flagged():
+    ssh = SshConfig(
+        kbd_interactive_authentication="yes",
+        use_pam="yes",
+        authentication_methods="publickey,keyboard-interactive",
+        match_sets_auth=True,
+    )
+    assert [f.rule for f in evaluate(Facts(platform="linux", ssh=ssh))] == ["HH002"]
 
 
 def test_kernel_profiling_open_to_every_user_is_flagged_but_the_default_or_stricter_is_not():

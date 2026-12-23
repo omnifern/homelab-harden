@@ -139,6 +139,26 @@ def weak_ssh_algorithms(ssh: SshConfig) -> list[str]:
     return out
 
 
+def _key_first(methods: str | None) -> bool:
+    # sshd offers only the next method of each list, so one starting with publickey asks for no
+    # password until a key is accepted; `password,publickey` answers password guesses first
+    return all(m.split(",")[0] == "publickey" for m in (methods or "any").split())
+
+
+def _key_required(ssh: SshConfig) -> bool:
+    # A Match block's own settings replace the global ones for the connections it matches
+    return _key_first(ssh.authentication_methods) and not ssh.match_sets_auth
+
+
+def _match_note(ssh: SshConfig) -> str:
+    if ssh.match_sets_auth and _key_first(ssh.authentication_methods):
+        return (
+            "; a Match block changes the login options, so the global AuthenticationMethods "
+            "does not cover every login"
+        )
+    return ""
+
+
 def _pam_password_prompt(ssh: SshConfig) -> bool:
     # With PAM, keyboard-interactive asks for the account password, so `PasswordAuthentication
     # no` alone does not stop password guessing. A method list that needs a key first does.
@@ -146,8 +166,7 @@ def _pam_password_prompt(ssh: SshConfig) -> bool:
         return False
     if (ssh.use_pam or "").lower() != "yes":
         return False
-    methods = (ssh.authentication_methods or "any").split()
-    return not all("publickey" in m.split(",") for m in methods)
+    return not _key_required(ssh)
 
 
 def _ssh_rules(ssh: SshConfig) -> list[Finding]:
@@ -161,12 +180,12 @@ def _ssh_rules(ssh: SshConfig) -> list[Finding]:
                 "Set `PermitRootLogin no` in /etc/ssh/sshd_config and reload sshd",
             )
         )
-    if (ssh.password_authentication or "").lower() == "yes":
+    if (ssh.password_authentication or "").lower() == "yes" and not _key_required(ssh):
         out.append(
             Finding(
                 "HH002",
                 "high",
-                "SSH allows password authentication",
+                "SSH allows password authentication" + _match_note(ssh),
                 "Set up key-based login, then set `PasswordAuthentication no` and reload sshd",
             )
         )
@@ -176,7 +195,7 @@ def _ssh_rules(ssh: SshConfig) -> list[Finding]:
                 "HH002",
                 "high",
                 "SSH allows password logins through PAM "
-                "(KbdInteractiveAuthentication yes with UsePAM yes)",
+                "(KbdInteractiveAuthentication yes with UsePAM yes)" + _match_note(ssh),
                 "Set `KbdInteractiveAuthentication no` in /etc/ssh/sshd_config (or ask for a key "
                 "first: `AuthenticationMethods publickey,keyboard-interactive`) and reload sshd",
             )

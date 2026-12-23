@@ -29,6 +29,27 @@ def test_an_unreadable_config_is_none(tmp_path):
     assert collect.read_sshd_config(str(tmp_path / "nope")) is None
 
 
+def test_match_blocks_sshd_t_leaves_out_are_read_from_the_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(collect.shutil, "which", lambda name: "/usr/sbin/sshd")
+    monkeypatch.setattr(
+        collect, "_run", lambda cmd: "passwordauthentication yes\nauthenticationmethods publickey\n"
+    )
+
+    def sets_auth(text=None):
+        path = tmp_path / "sshd_config"
+        path.unlink(missing_ok=True)
+        if text is not None:
+            path.write_text(text)
+        facts = Facts(platform="linux")
+        collect._collect_ssh(facts, str(path))
+        assert facts.ssh.source == "sshd -T"
+        return facts.ssh.match_sets_auth
+
+    assert sets_auth("AuthenticationMethods publickey\n") is False
+    assert sets_auth("Match Group sftp\n    AuthenticationMethods password\n") is True
+    assert sets_auth() is True  # no file to rule a Match block out
+
+
 def test_sudoers_d_files_sudo_skips_are_not_read(tmp_path):
     main = tmp_path / "sudoers"
     main.write_text("root ALL=(ALL:ALL) ALL\n")

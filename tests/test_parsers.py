@@ -141,6 +141,18 @@ def test_parse_sshd_config_ignores_settings_inside_match_blocks():
     ssh = parsers.parse_sshd_config(text)
     assert ssh.permit_root_login == "no"
     assert ssh.password_authentication is None
+    assert ssh.match_sets_auth is True
+
+
+def test_parse_sshd_config_notes_only_match_blocks_that_change_login_options():
+    def sets_auth(text):
+        return parsers.parse_sshd_config(text).match_sets_auth
+
+    assert sets_auth("AuthenticationMethods publickey\n") is False
+    assert sets_auth("Match User backup\n    X11Forwarding no\n") is False
+    assert sets_auth("Match Group sftp\n    AuthenticationMethods password\n") is True
+    assert sets_auth("Match all\n    UsePAM yes\n") is True
+    assert sets_auth("Match User ci\n    ChallengeResponseAuthentication=yes\n") is True
 
 
 def test_parse_sshd_config_reads_algorithm_lists():

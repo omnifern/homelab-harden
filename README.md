@@ -73,6 +73,9 @@ Run with `sudo` for the full picture: reading `/etc/shadow` (empty-password acco
 and the effective `sshd -T` config both need root. Without root it still audits
 everything it can and tells you what it skipped. Without `sshd -T` it reads
 `/etc/ssh/sshd_config` with its `Include` files expanded in place, as sshd does.
+`sshd -T` prints only the global settings, so the file is read for its `Match` blocks
+too: when one sets its own login options, a global key-only `AuthenticationMethods`
+does not clear HH002.
 
 ### Install
 
@@ -100,7 +103,7 @@ python3 -m homelab_harden
 | ID | Severity | Check |
 |----|----------|-------|
 | HH001 | high | SSH permits direct root login (`PermitRootLogin yes`) |
-| HH002 | high | SSH allows password logins (`PasswordAuthentication yes`, or keyboard-interactive through PAM) |
+| HH002 | high | SSH allows password logins (`PasswordAuthentication yes`, or keyboard-interactive through PAM) not behind a key in `AuthenticationMethods` |
 | HH003 | high | SSH permits empty passwords |
 | HH004 | high | No active host firewall (ufw / firewalld / nftables / iptables) |
 | HH005 | medium | Automatic security updates not enabled |
