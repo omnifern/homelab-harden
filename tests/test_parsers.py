@@ -62,6 +62,21 @@ def test_parse_sudoers_finds_nopasswd_only():
     assert rules == ["deploy ALL=(ALL) NOPASSWD: ALL"]
 
 
+def test_parse_sudoers_reads_a_rule_for_a_user_id_not_as_a_comment():
+    # sudoers(5): "#" followed by digits in a user name is a user ID, not a comment
+    text = (
+        "#1000 ALL=(ALL) NOPASSWD: ALL\n"
+        "#33,backup ALL=(root) NOPASSWD: /usr/bin/rsync\n"
+        "# 1000 ALL=(ALL) NOPASSWD: ALL\n"
+        "#includedir /etc/sudoers.d\n"
+        "#deploy ALL=(ALL) NOPASSWD: ALL\n"
+    )
+    assert parsers.parse_sudoers(text) == [
+        "#1000 ALL=(ALL) NOPASSWD: ALL",
+        "#33,backup ALL=(root) NOPASSWD: /usr/bin/rsync",
+    ]
+
+
 def test_parse_sudoers_finds_defaults_that_turn_off_authentication():
     text = (
         "Defaults env_reset, !authenticate\n"

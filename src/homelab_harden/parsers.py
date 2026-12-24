@@ -175,7 +175,8 @@ def parse_sudoers(text: str) -> list[str]:
     out = []
     for raw in text.splitlines():
         line = raw.strip()
-        if not line or line.startswith("#"):
+        # "#" starts a comment, except "#" and digits in a user name: a user ID ("#1000 ALL=...")
+        if not line or (line.startswith("#") and not line[1:2].isdigit()):
             continue
         if "NOPASSWD" in line or _turns_off_authenticate(line):
             out.append(line)
