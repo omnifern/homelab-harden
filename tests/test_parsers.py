@@ -170,6 +170,22 @@ def test_parse_sshd_config_notes_only_match_blocks_that_change_login_options():
     assert sets_auth("Match User ci\n    ChallengeResponseAuthentication=yes\n") is True
 
 
+def test_parse_sshd_config_reads_the_login_options_of_each_match_block():
+    text = (
+        "PasswordAuthentication no\n"
+        "Match User backup\n    X11Forwarding no\n"
+        "Match Group sftp\n    PasswordAuthentication yes\n    PasswordAuthentication no\n"
+        "Match User ci\n    ChallengeResponseAuthentication yes\n"
+    )
+    ssh = parsers.parse_sshd_config(text)
+    assert ssh.password_authentication == "no"
+    assert [(b.criteria, b.password_authentication) for b in ssh.match_blocks] == [
+        ("Group sftp", "yes"),
+        ("User ci", None),
+    ]
+    assert ssh.match_blocks[1].kbd_interactive_authentication == "yes"
+
+
 def test_parse_sshd_config_reads_algorithm_lists():
     cfg = parsers.parse_sshd_config(
         "ciphers aes128-ctr,aes256-cbc\nmacs hmac-sha2-256\nkexalgorithms curve25519-sha256\n"

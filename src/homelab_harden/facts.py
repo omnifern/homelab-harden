@@ -14,6 +14,15 @@ class Finding:
 
 
 @dataclass
+class SshMatch:
+    criteria: str
+    password_authentication: str | None = None
+    kbd_interactive_authentication: str | None = None
+    use_pam: str | None = None
+    authentication_methods: str | None = None
+
+
+@dataclass
 class SshConfig:
     permit_root_login: str | None = None
     password_authentication: str | None = None
@@ -22,6 +31,7 @@ class SshConfig:
     authentication_methods: str | None = None
     # A Match block sets its own authentication options, so the global ones don't cover every login
     match_sets_auth: bool = False
+    match_blocks: list[SshMatch] = field(default_factory=list)
     permit_empty_passwords: str | None = None
     max_auth_tries: str | None = None
     x11_forwarding: str | None = None

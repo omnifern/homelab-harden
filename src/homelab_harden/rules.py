@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from homelab_harden.facts import SEVERITY_RANK, Facts, Finding, SshConfig
 
 SENSITIVE_PORTS = {
@@ -169,6 +171,25 @@ def _pam_password_prompt(ssh: SshConfig) -> bool:
     return not _key_required(ssh)
 
 
+def _match_password_logins(ssh: SshConfig) -> list[str]:
+    # What a Match block leaves unset keeps its global value for the connections it matches
+    out = []
+    for block in ssh.match_blocks:
+        merged = replace(
+            ssh,
+            password_authentication=block.password_authentication or ssh.password_authentication,
+            kbd_interactive_authentication=block.kbd_interactive_authentication
+            or ssh.kbd_interactive_authentication,
+            use_pam=block.use_pam or ssh.use_pam,
+            authentication_methods=block.authentication_methods or ssh.authentication_methods,
+            match_sets_auth=False,
+        )
+        password = (merged.password_authentication or "").lower() == "yes"
+        if (password and not _key_required(merged)) or _pam_password_prompt(merged):
+            out.append(f"Match {block.criteria}")
+    return out
+
+
 def _ssh_rules(ssh: SshConfig) -> list[Finding]:
     out = []
     if (ssh.permit_root_login or "").lower() == "yes":
@@ -198,6 +219,17 @@ def _ssh_rules(ssh: SshConfig) -> list[Finding]:
                 "(KbdInteractiveAuthentication yes with UsePAM yes)" + _match_note(ssh),
                 "Set `KbdInteractiveAuthentication no` in /etc/ssh/sshd_config (or ask for a key "
                 "first: `AuthenticationMethods publickey,keyboard-interactive`) and reload sshd",
+            )
+        )
+    elif blocks := _match_password_logins(ssh):
+        out.append(
+            Finding(
+                "HH002",
+                "high",
+                f"SSH allows password logins in a Match block ({', '.join(blocks)})",
+                "Set `PasswordAuthentication no` and `KbdInteractiveAuthentication no` in that "
+                "Match block (or ask for a key first: `AuthenticationMethods publickey,password`) "
+                "and reload sshd",
             )
         )
     if (ssh.permit_empty_passwords or "").lower() == "yes":

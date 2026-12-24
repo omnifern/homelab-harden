@@ -43,11 +43,12 @@ def test_match_blocks_sshd_t_leaves_out_are_read_from_the_file(tmp_path, monkeyp
         facts = Facts(platform="linux")
         collect._collect_ssh(facts, str(path))
         assert facts.ssh.source == "sshd -T"
-        return facts.ssh.match_sets_auth
+        return facts.ssh.match_sets_auth, [b.criteria for b in facts.ssh.match_blocks]
 
-    assert sets_auth("AuthenticationMethods publickey\n") is False
-    assert sets_auth("Match Group sftp\n    AuthenticationMethods password\n") is True
-    assert sets_auth() is True  # no file to rule a Match block out
+    assert sets_auth("AuthenticationMethods publickey\n") == (False, [])
+    match = "Match Group sftp\n    AuthenticationMethods password\n"
+    assert sets_auth(match) == (True, ["Group sftp"])
+    assert sets_auth() == (True, [])  # no file to rule a Match block out
 
 
 def test_sudoers_d_files_sudo_skips_are_not_read(tmp_path):

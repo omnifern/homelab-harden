@@ -61,6 +61,7 @@ def _collect_ssh(facts: Facts, path: str = "/etc/ssh/sshd_config") -> None:
         facts.ssh = parsers.parse_sshd_config(effective, "sshd -T")
         # sshd -T prints only the global settings, so the Match blocks come from the file
         facts.ssh.match_sets_auth = from_file is None or from_file.match_sets_auth
+        facts.ssh.match_blocks = from_file.match_blocks if from_file else []
     elif from_file:
         facts.ssh = from_file
     else:

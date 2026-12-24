@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from homelab_harden.facts import Listener, SshConfig
+from homelab_harden.facts import Listener, SshConfig, SshMatch
 
 _SSH_KEYS = {
     "permitrootlogin",
@@ -41,7 +41,7 @@ _NFT_DROP = re.compile(r"\b(?:drop|reject)\b")
 
 def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
     found: dict[str, str] = {}
-    in_match = match_sets_auth = False
+    blocks: list[tuple[str, dict[str, str]]] = []
     for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -52,12 +52,26 @@ def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
             continue
         key = parts[0].lower()
         # Everything after the first Match applies only to the connections it matches
+        value = parts[1].strip().strip('"')
         if key == "match":
-            in_match = True
-        elif in_match:
-            match_sets_auth |= key in _MATCH_AUTH_KEYS
+            blocks.append((value, {}))
+        elif blocks:
+            if key in _MATCH_AUTH_KEYS:
+                blocks[-1][1].setdefault(key, value)
         elif key in _SSH_KEYS and key not in found:
-            found[key] = parts[1].strip().strip('"')
+            found[key] = value
+    match_blocks = [
+        SshMatch(
+            criteria,
+            password_authentication=keys.get("passwordauthentication"),
+            kbd_interactive_authentication=keys.get("kbdinteractiveauthentication")
+            or keys.get("challengeresponseauthentication"),
+            use_pam=keys.get("usepam"),
+            authentication_methods=keys.get("authenticationmethods"),
+        )
+        for criteria, keys in blocks
+        if keys
+    ]
     return SshConfig(
         permit_root_login=found.get("permitrootlogin"),
         password_authentication=found.get("passwordauthentication"),
@@ -66,7 +80,8 @@ def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
         or found.get("challengeresponseauthentication"),
         use_pam=found.get("usepam"),
         authentication_methods=found.get("authenticationmethods"),
-        match_sets_auth=match_sets_auth,
+        match_sets_auth=bool(match_blocks),
+        match_blocks=match_blocks,
         permit_empty_passwords=found.get("permitemptypasswords"),
         max_auth_tries=found.get("maxauthtries"),
         x11_forwarding=found.get("x11forwarding"),

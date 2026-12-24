@@ -75,7 +75,7 @@ everything it can and tells you what it skipped. Without `sshd -T` it reads
 `/etc/ssh/sshd_config` with its `Include` files expanded in place, as sshd does.
 `sshd -T` prints only the global settings, so the file is read for its `Match` blocks
 too: when one sets its own login options, a global key-only `AuthenticationMethods`
-does not clear HH002.
+does not clear HH002, and one that lets passwords back in raises HH002 by name.
 
 ### Install
 
@@ -103,7 +103,7 @@ python3 -m homelab_harden
 | ID | Severity | Check |
 |----|----------|-------|
 | HH001 | high | SSH permits direct root login (`PermitRootLogin yes`) |
-| HH002 | high | SSH allows password logins (`PasswordAuthentication yes`, or keyboard-interactive through PAM) not behind a key in `AuthenticationMethods` |
+| HH002 | high | SSH allows password logins (`PasswordAuthentication yes`, or keyboard-interactive through PAM) not behind a key in `AuthenticationMethods`, globally or in a `Match` block |
 | HH003 | high | SSH permits empty passwords |
 | HH004 | high | No active host firewall (ufw / firewalld / nftables / iptables) |
 | HH005 | medium | Automatic security updates not enabled |

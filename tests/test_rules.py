@@ -283,6 +283,30 @@ def test_a_match_block_with_its_own_login_options_keeps_password_logins_flagged(
     assert audit("Match User backup\n  X11Forwarding no\n") == []
 
 
+def test_a_match_block_that_turns_password_logins_back_on_is_flagged_by_name():
+    def audit(text):
+        ssh = parsers.parse_sshd_config(text)
+        return [(f.rule, f.message) for f in evaluate(Facts(platform="linux", ssh=ssh))]
+
+    off = "PasswordAuthentication no\nKbdInteractiveAuthentication no\nUsePAM yes\n"
+    [(rule, message)] = audit(off + "Match Group sftp\n  PasswordAuthentication yes\n")
+    assert rule == "HH002" and "Match Group sftp" in message
+    [(rule, message)] = audit(off + "Match User ci\n  KbdInteractiveAuthentication yes\n")
+    assert rule == "HH002" and "Match User ci" in message
+    both = "Match Group sftp\n  PasswordAuthentication yes\nMatch User ci\n  UsePAM no\n"
+    [(_, message)] = audit(off + both)
+    assert "Match Group sftp" in message and "Match User ci" not in message
+    key_first = "  PasswordAuthentication yes\n  AuthenticationMethods publickey,password\n"
+    assert audit(off + "Match Group sftp\n" + key_first) == []
+    assert audit(off + "Match Group sftp\n  PasswordAuthentication no\n") == []
+    assert (
+        audit("PasswordAuthentication no\nMatch User ci\n  KbdInteractiveAuthentication yes\n")
+        == []
+    )
+    on = "PasswordAuthentication yes\nMatch Group sftp\n  PasswordAuthentication yes\n"
+    assert [r for r, _ in audit(on)] == ["HH002"]
+
+
 def test_a_match_block_with_its_own_login_options_keeps_pam_logins_flagged():
     ssh = SshConfig(
         kbd_interactive_authentication="yes",
