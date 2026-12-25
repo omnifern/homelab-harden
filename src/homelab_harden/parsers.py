@@ -56,7 +56,7 @@ def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
         if key == "match":
             blocks.append((value, {}))
         elif blocks:
-            if key in _MATCH_AUTH_KEYS:
+            if key in _MATCH_AUTH_KEYS or key == "permitrootlogin":
                 blocks[-1][1].setdefault(key, value)
         elif key in _SSH_KEYS and key not in found:
             found[key] = value
@@ -68,6 +68,7 @@ def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
             or keys.get("challengeresponseauthentication"),
             use_pam=keys.get("usepam"),
             authentication_methods=keys.get("authenticationmethods"),
+            permit_root_login=keys.get("permitrootlogin"),
         )
         for criteria, keys in blocks
         if keys
@@ -80,7 +81,9 @@ def parse_sshd_config(text: str, source: str = "config file") -> SshConfig:
         or found.get("challengeresponseauthentication"),
         use_pam=found.get("usepam"),
         authentication_methods=found.get("authenticationmethods"),
-        match_sets_auth=bool(match_blocks),
+        # Only the login options: a block that just lets root in is HH001's, not a change
+        # to how logins work
+        match_sets_auth=any(_MATCH_AUTH_KEYS & keys.keys() for _, keys in blocks),
         match_blocks=match_blocks,
         permit_empty_passwords=found.get("permitemptypasswords"),
         max_auth_tries=found.get("maxauthtries"),

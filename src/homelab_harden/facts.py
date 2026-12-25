@@ -20,6 +20,7 @@ class SshMatch:
     kbd_interactive_authentication: str | None = None
     use_pam: str | None = None
     authentication_methods: str | None = None
+    permit_root_login: str | None = None
 
 
 @dataclass

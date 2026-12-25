@@ -307,6 +307,29 @@ def test_a_match_block_that_turns_password_logins_back_on_is_flagged_by_name():
     assert [r for r, _ in audit(on)] == ["HH002"]
 
 
+def test_a_match_block_that_lets_root_in_is_flagged_by_name():
+    def audit(text):
+        ssh = parsers.parse_sshd_config(text)
+        return [(f.rule, f.message) for f in evaluate(Facts(platform="linux", ssh=ssh))]
+
+    off = "PermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n"
+    [(rule, message)] = audit(off + "Match Address 10.0.0.0/8\n  PermitRootLogin yes\n")
+    assert rule == "HH001" and "Match Address 10.0.0.0/8" in message
+    assert audit(off + "Match User backup\n  PermitRootLogin prohibit-password\n") == []
+    # said once, as the global finding, when root may log in everywhere
+    everywhere = "PermitRootLogin yes\n" + off.split("\n", 1)[1]
+    assert [r for r, _ in audit(everywhere + "Match User ci\n  PermitRootLogin yes\n")] == ["HH001"]
+
+
+def test_a_match_block_that_only_lets_root_in_changes_no_login_options():
+    ssh = parsers.parse_sshd_config(
+        "PasswordAuthentication yes\nAuthenticationMethods publickey\n"
+        "Match User ci\n  PermitRootLogin yes\n"
+    )
+    assert ssh.match_sets_auth is False
+    assert [f.rule for f in evaluate(Facts(platform="linux", ssh=ssh))] == ["HH001"]
+
+
 def test_a_match_block_with_its_own_login_options_keeps_pam_logins_flagged():
     ssh = SshConfig(
         kbd_interactive_authentication="yes",

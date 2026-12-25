@@ -102,7 +102,7 @@ python3 -m homelab_harden
 
 | ID | Severity | Check |
 |----|----------|-------|
-| HH001 | high | SSH permits direct root login (`PermitRootLogin yes`) |
+| HH001 | high | SSH permits direct root login (`PermitRootLogin yes`), globally or in a `Match` block |
 | HH002 | high | SSH allows password logins (`PasswordAuthentication yes`, or keyboard-interactive through PAM) not behind a key in `AuthenticationMethods`, globally or in a `Match` block |
 | HH003 | high | SSH permits empty passwords |
 | HH004 | high | No active host firewall (ufw / firewalld / nftables / iptables) |

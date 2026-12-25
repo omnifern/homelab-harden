@@ -201,6 +201,20 @@ def _ssh_rules(ssh: SshConfig) -> list[Finding]:
                 "Set `PermitRootLogin no` in /etc/ssh/sshd_config and reload sshd",
             )
         )
+    elif blocks := [
+        f"Match {b.criteria}"
+        for b in ssh.match_blocks
+        if (b.permit_root_login or "").lower() == "yes"
+    ]:
+        out.append(
+            Finding(
+                "HH001",
+                "high",
+                f"SSH permits direct root login in a Match block ({', '.join(blocks)})",
+                "Set `PermitRootLogin no` in that Match block (or `prohibit-password` if root "
+                "must log in with a key) and reload sshd",
+            )
+        )
     if (ssh.password_authentication or "").lower() == "yes" and not _key_required(ssh):
         out.append(
             Finding(
