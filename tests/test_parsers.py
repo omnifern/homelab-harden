@@ -313,3 +313,20 @@ def test_parse_iptables_filters_input_follows_input_not_forward():
         docker_only + "-N wan\n-A INPUT -i eth0 -j wan\n-A wan -p tcp --dport 23 -j REJECT\n"
     )
     assert parsers.parse_iptables_filters_input(via_chain) is True
+
+
+def test_parse_sudoers_reads_a_comment_after_a_rule_as_a_comment():
+    # sudoers(5): "#" starts a comment mid-line too; a rule that only mentions NOPASSWD in its
+    # comment asks for a password
+    text = (
+        "deploy ALL=(ALL) ALL  # was NOPASSWD: ALL until the audit\n"
+        "Defaults env_reset # !authenticate is off on purpose\n"
+        "backup ALL=(root) NOPASSWD: /usr/bin/rsync # nightly job\n"
+        "#1000 ALL=(#0) NOPASSWD: /usr/bin/apt\n"
+        'Defaults:deploy lecture_file="/etc/#lecture", !authenticate\n'
+    )
+    assert parsers.parse_sudoers(text) == [
+        "backup ALL=(root) NOPASSWD: /usr/bin/rsync",
+        "#1000 ALL=(#0) NOPASSWD: /usr/bin/apt",
+        'Defaults:deploy lecture_file="/etc/#lecture", !authenticate',
+    ]

@@ -32,6 +32,9 @@ _MATCH_AUTH_KEYS = {
     "usepam",
 }
 _PROC_NAME = re.compile(r'\("([^"]+)"')
+# sudoers(5): "#" starts a comment anywhere on a line, unless digits follow it (a user ID), it's
+# escaped ("\\#"), or it's inside a quoted value
+_SUDO_COMMENT = re.compile(r'"(?:\\.|[^"\\])*"|(?<!\\)#(?!\d).*')
 _SUDO_DEFAULTS = re.compile(r"Defaults(?:[:@!>]\S*)?\s+(.*)")
 _APT_UNATTENDED = re.compile(r'(?<![\w-])Unattended-Upgrade\s+"([^"]*)"')
 _NFT_HOOK_IN = re.compile(r"\btype\s+filter\s+hook\s+(?:input|ingress)\b")
@@ -192,9 +195,8 @@ def parse_apt_periodic(text: str) -> bool:
 def parse_sudoers(text: str) -> list[str]:
     out = []
     for raw in text.splitlines():
-        line = raw.strip()
-        # "#" starts a comment, except "#" and digits in a user name: a user ID ("#1000 ALL=...")
-        if not line or (line.startswith("#") and not line[1:2].isdigit()):
+        line = _SUDO_COMMENT.sub(lambda m: m[0] if m[0].startswith('"') else "", raw).strip()
+        if not line:
             continue
         if "NOPASSWD" in line or _turns_off_authenticate(line):
             out.append(line)
