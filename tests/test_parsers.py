@@ -56,6 +56,18 @@ def test_parse_apt_periodic_last_value_wins_and_ignores_other_keys():
     assert parsers.parse_apt_periodic(other_key) is False
 
 
+def test_parse_apt_periodic_skips_comments_wherever_they_start():
+    # apt.conf(5): "//" comments run to the end of the line, "/* */" ones across lines
+    after = 'APT::Periodic::Update-Package-Lists "1"; // APT::Periodic::Unattended-Upgrade "1";'
+    assert parsers.parse_apt_periodic(after) is False
+    block = '/*\nAPT::Periodic::Unattended-Upgrade "1";\n*/\nAPT::Periodic::Unattended-Upgrade "0";'
+    assert parsers.parse_apt_periodic(block) is False
+    inline = 'APT::Periodic::Unattended-Upgrade /* daily */ "1"; // was "0"'
+    assert parsers.parse_apt_periodic(inline) is True
+    quoted = 'Acquire::http::Proxy "http://cache:3142"; APT::Periodic::Unattended-Upgrade "1";'
+    assert parsers.parse_apt_periodic(quoted) is True
+
+
 def test_parse_sudoers_finds_nopasswd_only():
     text = "# header\nroot ALL=(ALL:ALL) ALL\ndeploy ALL=(ALL) NOPASSWD: ALL\n"
     rules = parsers.parse_sudoers(text)

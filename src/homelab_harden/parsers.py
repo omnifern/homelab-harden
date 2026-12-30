@@ -36,6 +36,9 @@ _PROC_NAME = re.compile(r'\("([^"]+)"')
 # escaped ("\\#"), or it's inside a quoted value
 _SUDO_COMMENT = re.compile(r'"(?:\\.|[^"\\])*"|(?<!\\)#(?!\d).*')
 _SUDO_DEFAULTS = re.compile(r"Defaults(?:[:@!>]\S*)?\s+(.*)")
+# apt.conf(5): "//" to the end of a line and anything between "/*" and "*/" are comments, wherever
+# they start; a quoted value ("http://...") is not
+_APT_COMMENT = re.compile(r'"[^"]*"|//[^\n]*|/\*.*?\*/', re.DOTALL)
 _APT_UNATTENDED = re.compile(r'(?<![\w-])Unattended-Upgrade\s+"([^"]*)"')
 _NFT_HOOK_IN = re.compile(r"\btype\s+filter\s+hook\s+(?:input|ingress)\b")
 _NFT_JUMP = re.compile(r'\b(?:jump|goto)\s+"?([\w.-]+)')
@@ -182,10 +185,8 @@ def _reachable(starts: list[str], edges: dict[str, set[str]]) -> set[str]:
 
 def parse_apt_periodic(text: str) -> bool:
     interval = "0"
-    for raw in text.splitlines():
-        line = raw.strip()
-        if line.startswith("//"):
-            continue
+    text = _APT_COMMENT.sub(lambda m: m[0] if m[0].startswith('"') else " ", text)
+    for line in text.splitlines():
         if match := _APT_UNATTENDED.search(line):
             interval = match.group(1)
     # The value is an interval ("1" daily, "7" weekly, "always"); only zero turns it off
