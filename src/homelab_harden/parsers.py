@@ -195,6 +195,8 @@ def parse_apt_periodic(text: str) -> bool:
 
 def parse_sudoers(text: str) -> list[str]:
     out = []
+    # A line ending in a backslash goes on to the next, as one rule (sudoers(5))
+    text = re.sub(r"[ \t]*\\\r?\n[ \t]*", " ", text)
     for raw in text.splitlines():
         line = _SUDO_COMMENT.sub(lambda m: m[0] if m[0].startswith('"') else "", raw).strip()
         if not line:

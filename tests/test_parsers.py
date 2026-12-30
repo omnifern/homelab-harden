@@ -342,3 +342,20 @@ def test_parse_sudoers_reads_a_comment_after_a_rule_as_a_comment():
         "#1000 ALL=(#0) NOPASSWD: /usr/bin/apt",
         'Defaults:deploy lecture_file="/etc/#lecture", !authenticate',
     ]
+
+
+def test_parse_sudoers_reads_a_rule_continued_on_the_next_line_as_one():
+    # sudoers(5): a backslash at the end of a line continues it; "!authenticate" alone on the
+    # second line of a Defaults was missed, and a NOPASSWD there came out as half a rule
+    text = (
+        "Defaults env_reset, \\\n"
+        "         !authenticate\n"
+        "deploy ALL=(ALL) \\\r\n"
+        "    NOPASSWD: /usr/bin/systemctl restart app\n"
+        "Defaults secure_path=/usr/sbin:/usr/bin, \\\n"
+        "    env_keep += HOME\n"
+    )
+    assert parsers.parse_sudoers(text) == [
+        "Defaults env_reset, !authenticate",
+        "deploy ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart app",
+    ]
