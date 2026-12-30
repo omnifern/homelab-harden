@@ -67,3 +67,43 @@ def test_sudoers_d_files_sudo_skips_are_not_read(tmp_path):
     collect._collect_sudoers(facts, str(main), str(d))
 
     assert facts.nopasswd_sudo == ["deploy ALL=(ALL) NOPASSWD: /usr/bin/systemctl"]
+
+
+def _firewall(monkeypatch, ran):
+    """What _collect_firewall makes of the tools in `ran`: {name: (exit code, stdout)}."""
+
+    def run(cmd, **k):
+        code, out = ran[cmd[0]]
+        return collect.subprocess.CompletedProcess(cmd, code, stdout=out, stderr="must be root")
+
+    monkeypatch.setattr(collect.shutil, "which", lambda name: name if name in ran else None)
+    monkeypatch.setattr(collect.subprocess, "run", run)
+    facts = Facts(platform="linux")
+    collect._collect_firewall(facts)
+    return facts
+
+
+def test_firewall_rules_that_could_not_be_read_are_not_a_missing_firewall(monkeypatch):
+    # Without root, `nft list ruleset` and `iptables -S` exit non-zero and print nothing
+    for ran in ({"nft": (1, "")}, {"iptables": (4, "")}, {"nft": (1, ""), "iptables": (4, "")}):
+        facts = _firewall(monkeypatch, ran)
+        assert facts.firewall_active is None
+        assert facts.notes == [
+            f"could not read the firewall rules ({', '.join(ran)}); run as root to check them"
+        ]
+
+
+def test_an_empty_ruleset_that_was_read_is_no_firewall(monkeypatch):
+    facts = _firewall(monkeypatch, {"nft": (0, "")})
+    assert (facts.firewall_tool, facts.firewall_active, facts.notes) == ("nftables", False, [])
+
+
+def test_iptables_is_read_when_nft_cannot_be(monkeypatch):
+    facts = _firewall(monkeypatch, {"nft": (1, ""), "iptables": (0, "-P INPUT DROP\n")})
+    assert (facts.firewall_tool, facts.firewall_active, facts.notes) == ("iptables", True, [])
+
+
+def test_ufw_without_root_says_it_was_not_read(monkeypatch):
+    facts = _firewall(monkeypatch, {"ufw": (1, "")})
+    assert facts.firewall_active is None
+    assert facts.notes == ["could not read the firewall rules (ufw); run as root to check them"]

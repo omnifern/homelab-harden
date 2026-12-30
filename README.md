@@ -69,8 +69,8 @@ homelab-harden --ignore HH006            # leave out a rule you've accepted (rep
 homelab-harden --list-rules              # every rule id, its severity and what it checks
 ```
 
-Run with `sudo` for the full picture: reading `/etc/shadow` (empty-password accounts)
-and the effective `sshd -T` config both need root. Without root it still audits
+Run with `sudo` for the full picture: reading `/etc/shadow` (empty-password accounts),
+the firewall's rules and the effective `sshd -T` config all need root. Without root it still audits
 everything it can and tells you what it skipped. Without `sshd -T` it reads
 `/etc/ssh/sshd_config` with its `Include` files expanded in place, as sshd does.
 `sshd -T` prints only the global settings, so the file is read for its `Match` blocks

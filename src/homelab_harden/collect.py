@@ -11,10 +11,12 @@ from homelab_harden import parsers
 from homelab_harden.facts import Facts
 
 
-def _run(cmd: list[str]) -> str | None:
+def _run(cmd: list[str], must_succeed: bool = False) -> str | None:
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.SubprocessError):
+        return None
+    if must_succeed and result.returncode != 0:
         return None
     return result.stdout
 
@@ -92,12 +94,16 @@ def read_sshd_config(path: str, depth: int = 0) -> str | None:
 
 
 def _collect_firewall(facts: Facts) -> None:
+    # Without root these exit non-zero and print nothing, which reads the same as a host with no
+    # rules at all: that must be a note, not HH004
+    unread = []
     if shutil.which("ufw"):
-        out = _run(["ufw", "status"])
+        out = _run(["ufw", "status"], must_succeed=True)
         if out is not None:
             facts.firewall_tool = "ufw"
             facts.firewall_active = parsers.parse_ufw_status(out)
             return
+        unread.append("ufw")
     if shutil.which("firewall-cmd"):
         out = _run(["firewall-cmd", "--state"])
         if out is not None:
@@ -105,17 +111,25 @@ def _collect_firewall(facts: Facts) -> None:
             facts.firewall_active = out.strip() == "running"
             return
     if shutil.which("nft"):
-        out = _run(["nft", "list", "ruleset"])
+        out = _run(["nft", "list", "ruleset"], must_succeed=True)
         if out is not None:
             facts.firewall_tool = "nftables"
             facts.firewall_active = parsers.parse_nft_filters_input(out)
             return
+        unread.append("nft")
     if shutil.which("iptables"):
-        out = _run(["iptables", "-S"])
+        out = _run(["iptables", "-S"], must_succeed=True)
         if out is not None:
             facts.firewall_tool = "iptables"
             facts.firewall_active = parsers.parse_iptables_filters_input(out)
             return
+        unread.append("iptables")
+    if unread:
+        tools = ", ".join(unread)
+        facts.notes.append(
+            f"could not read the firewall rules ({tools}); run as root to check them"
+        )
+        return
     facts.notes.append("no firewall tool detected (ufw/firewalld/nftables/iptables)")
 
 
