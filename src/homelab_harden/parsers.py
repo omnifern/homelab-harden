@@ -127,6 +127,7 @@ def parse_ufw_status(text: str) -> bool | None:
 
 # Only what traffic to the host passes through counts as a firewall. Docker sets the forward
 # chain's policy to drop and adds drops for its bridges, which filter nothing addressed to the host.
+# Nor do fail2ban's own chains count: they refuse the addresses it has banned and let the rest in.
 def parse_nft_filters_input(text: str) -> bool:
     chains: dict[str, list[str]] = {}
     table = chain = ""
@@ -154,6 +155,7 @@ def parse_nft_filters_input(text: str) -> bool:
     return any(
         _NFT_DROP.search(line)
         for name in _reachable(starts, jumps)
+        if " f2b-" not in name
         for line in chains.get(name, [])
     )
 
@@ -169,7 +171,9 @@ def parse_iptables_filters_input(text: str) -> bool:
                 if flag in words[:-1]:
                     targets.setdefault(words[1], set()).add(words[words.index(flag) + 1])
     reached = _reachable(["INPUT"], targets)
-    return any(targets.get(c, set()) & {"DROP", "REJECT"} for c in reached)
+    return any(
+        targets.get(c, set()) & {"DROP", "REJECT"} for c in reached if not c.startswith("f2b-")
+    )
 
 
 def _reachable(starts: list[str], edges: dict[str, set[str]]) -> set[str]:

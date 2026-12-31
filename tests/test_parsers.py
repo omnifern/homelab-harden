@@ -327,6 +327,48 @@ def test_parse_iptables_filters_input_follows_input_not_forward():
     assert parsers.parse_iptables_filters_input(via_chain) is True
 
 
+def test_fail2bans_own_bans_are_not_a_firewall():
+    iptables = """\
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-N f2b-sshd
+-A INPUT -p tcp -m multiport --dports 22 -j f2b-sshd
+-A f2b-sshd -s 192.0.2.7/32 -j REJECT --reject-with icmp-port-unreachable
+-A f2b-sshd -j RETURN
+"""
+    nft = """\
+table inet f2b-table {
+	set addr-set-sshd {
+		type ipv4_addr
+		elements = { 192.0.2.7 }
+	}
+	chain f2b-chain {
+		type filter hook input priority filter - 1; policy accept;
+		tcp dport 22 ip saddr @addr-set-sshd reject with icmp port-unreachable
+	}
+}
+"""
+    iptables_nft = """\
+table ip filter {
+	chain f2b-sshd {
+		ip saddr 192.0.2.7 counter packets 3 bytes 180 reject
+		counter packets 9 bytes 540 return
+	}
+	chain INPUT {
+		type filter hook input priority filter; policy accept;
+		ip protocol tcp tcp dport 22 counter packets 12 bytes 720 jump f2b-sshd
+	}
+}
+"""
+    assert parsers.parse_iptables_filters_input(iptables) is False
+    assert parsers.parse_nft_filters_input(nft) is False
+    assert parsers.parse_nft_filters_input(iptables_nft) is False
+    # a firewall beside fail2ban still counts
+    assert parsers.parse_iptables_filters_input(iptables + "-A INPUT -j DROP\n") is True
+    assert parsers.parse_nft_filters_input(nft + iptables_nft.replace("accept;", "drop;")) is True
+
+
 def test_parse_sudoers_reads_a_comment_after_a_rule_as_a_comment():
     # sudoers(5): "#" starts a comment mid-line too; a rule that only mentions NOPASSWD in its
     # comment asks for a password
