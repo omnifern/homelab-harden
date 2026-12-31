@@ -107,3 +107,37 @@ def test_ufw_without_root_says_it_was_not_read(monkeypatch):
     facts = _firewall(monkeypatch, {"ufw": (1, "")})
     assert facts.firewall_active is None
     assert facts.notes == ["could not read the firewall rules (ufw); run as root to check them"]
+
+
+def test_an_inactive_ufw_does_not_hide_the_firewall_that_filters(monkeypatch):
+    # Ubuntu ships ufw installed and off; the host may filter with its own rules instead
+    ufw_off, not_running = (0, "Status: inactive\n"), (252, "")
+    nft_drop = (
+        "table inet filter {\n\tchain input {\n"
+        "\t\ttype filter hook input priority filter; policy drop;\n\t}\n}\n"
+    )
+    for ran, tool in (
+        ({"ufw": ufw_off, "nft": (0, nft_drop)}, "nftables"),
+        ({"ufw": ufw_off, "iptables": (0, "-P INPUT DROP\n")}, "iptables"),
+        ({"ufw": ufw_off, "firewall-cmd": (0, "running\n")}, "firewalld"),
+        ({"firewall-cmd": not_running, "nft": (0, nft_drop)}, "nftables"),
+        ({"nft": (0, ""), "iptables": (0, "-P INPUT DROP\n")}, "iptables"),
+    ):
+        facts = _firewall(monkeypatch, ran)
+        assert (facts.firewall_tool, facts.firewall_active, facts.notes) == (tool, True, [])
+
+
+def test_nothing_filtering_is_reported_for_the_first_tool(monkeypatch):
+    # `ufw disable` leaves its chains behind, empty, until the next boot
+    leftover = "-P INPUT ACCEPT\n-N ufw-before-input\n-A INPUT -j ufw-before-input\n"
+    facts = _firewall(
+        monkeypatch,
+        {"ufw": (0, "Status: inactive\n"), "nft": (0, ""), "iptables": (0, leftover)},
+    )
+    assert (facts.firewall_tool, facts.firewall_active, facts.notes) == ("ufw", False, [])
+
+
+def test_a_stopped_firewalld_beside_rules_that_need_root_is_a_note(monkeypatch):
+    facts = _firewall(monkeypatch, {"firewall-cmd": (252, ""), "nft": (1, "")})
+    assert facts.firewall_active is None
+    assert facts.notes == ["could not read the firewall rules (nft); run as root to check them"]

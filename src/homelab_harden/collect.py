@@ -94,43 +94,37 @@ def read_sshd_config(path: str, depth: int = 0) -> str | None:
 
 
 def _collect_firewall(facts: Facts) -> None:
-    # Without root these exit non-zero and print nothing, which reads the same as a host with no
-    # rules at all: that must be a note, not HH004
+    off = None
     unread = []
-    if shutil.which("ufw"):
-        out = _run(["ufw", "status"], must_succeed=True)
-        if out is not None:
-            facts.firewall_tool = "ufw"
-            facts.firewall_active = parsers.parse_ufw_status(out)
+    # A tool that is installed but filters nothing says little: Ubuntu ships ufw switched off, and
+    # the host may use its own nftables rules. Only when no tool filters is there no firewall.
+    for tool, cmd, must_succeed, parse in (
+        ("ufw", ["ufw", "status"], True, parsers.parse_ufw_status),
+        ("firewalld", ["firewall-cmd", "--state"], False, lambda out: out.strip() == "running"),
+        ("nftables", ["nft", "list", "ruleset"], True, parsers.parse_nft_filters_input),
+        ("iptables", ["iptables", "-S"], True, parsers.parse_iptables_filters_input),
+    ):
+        if not shutil.which(cmd[0]):
+            continue
+        # Without root these exit non-zero and print nothing, which reads the same as a host with no
+        # rules at all: that must be a note, not HH004
+        out = _run(cmd, must_succeed)
+        active = None if out is None else parse(out)
+        if active:
+            facts.firewall_tool, facts.firewall_active = tool, True
             return
-        unread.append("ufw")
-    if shutil.which("firewall-cmd"):
-        out = _run(["firewall-cmd", "--state"])
-        if out is not None:
-            facts.firewall_tool = "firewalld"
-            facts.firewall_active = out.strip() == "running"
-            return
-    if shutil.which("nft"):
-        out = _run(["nft", "list", "ruleset"], must_succeed=True)
-        if out is not None:
-            facts.firewall_tool = "nftables"
-            facts.firewall_active = parsers.parse_nft_filters_input(out)
-            return
-        unread.append("nft")
-    if shutil.which("iptables"):
-        out = _run(["iptables", "-S"], must_succeed=True)
-        if out is not None:
-            facts.firewall_tool = "iptables"
-            facts.firewall_active = parsers.parse_iptables_filters_input(out)
-            return
-        unread.append("iptables")
-    if unread:
-        tools = ", ".join(unread)
+        if active is None:
+            unread.append(cmd[0])
+        elif off is None:
+            off = tool
+    if off and (facts.is_root or not unread):
+        facts.firewall_tool, facts.firewall_active = off, False
+    elif unread:
         facts.notes.append(
-            f"could not read the firewall rules ({tools}); run as root to check them"
+            f"could not read the firewall rules ({', '.join(unread)}); run as root to check them"
         )
-        return
-    facts.notes.append("no firewall tool detected (ufw/firewalld/nftables/iptables)")
+    else:
+        facts.notes.append("no firewall tool detected (ufw/firewalld/nftables/iptables)")
 
 
 def _collect_auto_updates(facts: Facts) -> None:
